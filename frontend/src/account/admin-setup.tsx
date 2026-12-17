@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Copy, ShieldCheck } from 'lucide-react'
+import { Copy, Fingerprint, ShieldCheck } from 'lucide-react'
 import { z } from 'zod'
 import type { Account } from '@/lib/contracts'
 import { useAction } from '@/lib/use-action'
@@ -11,14 +11,8 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Row, Section } from './rows'
 
-export function AccountIdentity({ user }: { user: Account }) {
-  const [show, setShow] = useState(false)
-  const [code, setCode] = useState('')
-  const { notify, send, update } = useSession()
-  const action = useAction()
-  const navigate = useNavigate()
-  if (!user.id) return null
-  const id = user.id
+export function AccountId({ id, compact }: { id: string; compact?: boolean }) {
+  const { notify } = useSession()
   async function copy() {
     try {
       await navigator.clipboard.writeText(id)
@@ -27,6 +21,30 @@ export function AccountIdentity({ user }: { user: Account }) {
       notify('Select the account ID to copy it manually.')
     }
   }
+  return (
+    <div className="account-id">
+      <Fingerprint size={17} strokeWidth={1.7} />
+      <span>Account ID</span>
+      <code className={compact ? 'desktop-label' : undefined}>{id}</code>
+      {compact && (
+        <code className="mobile-label" title={id}>
+          {id.length > 8 ? id.slice(0, 3) + '…' + id.slice(-4) : id}
+        </code>
+      )}
+      <Button type="button" size="icon" variant="ghost" aria-label="Copy account ID" onClick={copy}>
+        <Copy size={14} />
+      </Button>
+    </div>
+  )
+}
+
+export function AccountIdentity({ user }: { user: Account }) {
+  const [show, setShow] = useState(false)
+  const [code, setCode] = useState('')
+  const { notify, send, update } = useSession()
+  const action = useAction()
+  const navigate = useNavigate()
+  if (!user.id) return null
   return (
     <>
       {user.adminSetup && user.twoFactor && (
@@ -40,23 +58,7 @@ export function AccountIdentity({ user }: { user: Account }) {
           </Row>
         </Section>
       )}
-      <div className="mt-7 flex items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
-        <div className="min-w-0">
-          <p className="text-sm font-medium">Account ID</p>
-          <code className="mt-1 block text-xs break-all text-muted-foreground select-all">
-            {id}
-          </code>
-        </div>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label="Copy account ID"
-          onClick={copy}
-        >
-          <Copy size={16} />
-        </Button>
-      </div>
+      <AccountId id={user.id} />
       {show && (
         <Dialog
           title="Activate admin access"

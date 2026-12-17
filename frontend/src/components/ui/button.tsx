@@ -10,16 +10,16 @@ const variants = cva(
     variants: {
       variant: {
         default:
-          'bg-primary text-primary-foreground border border-primary shadow-[0_1px_2px_#0000000a] hover:bg-primary/90',
+          'bg-primary text-primary-foreground border border-primary bg-[linear-gradient(#fff1,transparent)] shadow-[inset_0_1px_1px_#ffffff24,0_1px_2px_#0002,0_3px_6px_-4px_#0002] hover:bg-primary/90',
         outline:
-          'bg-secondary border border-input shadow-[inset_0_1px_var(--edge),0_1.5px_2px_#0000000a] hover:bg-accent hover:border-hover',
+          'bg-secondary border border-[var(--rim)] shadow-[var(--surface-shadow)] hover:bg-accent hover:border-hover',
         ghost: 'text-muted-foreground hover:text-foreground hover:bg-accent',
         destructive: 'bg-[#bc3432] border border-[#bc3432] text-white hover:bg-[#a82f2d]',
       },
       size: {
         default:
-          'h-[46px] rounded-[11px] gap-[10px] px-[15px] text-[15px] leading-none tracking-[-.19px]',
-        sm: 'h-[34px] rounded-[9px] gap-[7px] px-[13px] text-[13.5px] tracking-[-.14px]',
+          'h-[49px] rounded-[13px] gap-[10px] px-[15px] text-[14px] font-semibold leading-tight tracking-[-.015em]',
+        sm: 'h-9 rounded-[10px] gap-2 px-[14px] text-[13px] tracking-[-.015em]',
         icon: 'size-9 rounded-[9px]',
       },
     },

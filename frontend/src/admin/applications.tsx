@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { z } from 'zod'
+import { ApplicationMark, ConnectedMarks } from '@/components/identity'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { CodeField, Field, FormError } from '@/components/fields'
@@ -32,10 +33,12 @@ function host(value: string) {
   }
 }
 
-function AppMark({ app, size = 42 }: { app: RegisteredApp; size?: number }) {
+function Scopes({ scopes }: { scopes: string[] }) {
   return (
-    <span className="ad-app-logo" style={{ width: size, height: size }}>
-      {app.logo ? <img alt="" src={app.logo} /> : <Blocks size={Math.round(size * 0.4)} />}
+    <span className="ad-scope-list">
+      {scopes.map((scope) => (
+        <code key={scope}>{scope}</code>
+      ))}
     </span>
   )
 }
@@ -44,18 +47,17 @@ export function ApplicationsPage() {
   const [page, setPage] = useState(1)
   return (
     <>
-      <PageTitle
-        title="Applications"
-        description="Websites and services that use Chetqn Auth for sign-in."
-      >
+      <PageTitle title="Applications">
         <Button asChild size="sm">
-          <Link to="/admin/applications/new">
+          <Link to="/admin/applications/new" aria-label="Register application">
             <Plus size={15} />
-            Register application
+            <span>
+              Register<span className="ad-wide"> application</span>
+            </span>
           </Link>
         </Button>
       </PageTitle>
-      <section className="ad-card">
+      <section className="ad-card ad-list-card">
         <Resource<Page<RegisteredApp>> path={'applications?page=' + page}>
           {(data) => (
             <>
@@ -65,21 +67,28 @@ export function ApplicationsPage() {
                 </Empty>
               ) : (
                 <div className="ad-apps">
+                  <div className="ad-app ad-caption" aria-hidden="true">
+                    <span>Application</span>
+                    <span>Client ID</span>
+                    <span>Scopes</span>
+                    <span>Status</span>
+                  </div>
                   {data.items.map((app) => (
                     <Link key={app.id} to={'/admin/applications/' + app.id} className="ad-app">
-                      <AppMark app={app} />
-                      <div className="ad-app-body">
-                        <div className="ad-app-name">
+                      <span className="ad-person">
+                        <ApplicationMark application={app} />
+                        <span>
                           <strong>{app.name}</strong>
-                          <Badge tone={app.enabled ? 'good' : 'bad'}>
-                            {app.enabled ? 'Active' : 'Disabled'}
-                          </Badge>
-                        </div>
-                        <code>{app.id}</code>
-                        <p>
-                          {host(app.website)} · {app.scopes.join(', ')}
-                        </p>
-                      </div>
+                          <small>{host(app.website)}</small>
+                        </span>
+                      </span>
+                      <code className="ad-row-meta">{app.id}</code>
+                      <span className="ad-row-meta">
+                        <Scopes scopes={app.scopes} />
+                      </span>
+                      <Badge tone={app.enabled ? 'good' : 'bad'}>
+                        {app.enabled ? 'Active' : 'Disabled'}
+                      </Badge>
                       <ChevronRight size={16} />
                     </Link>
                   ))}
@@ -144,7 +153,12 @@ function Manage({
         {actions.map((key) => {
           const { label, icon: Icon, danger } = controls[key]
           return (
-            <button key={key} type="button" className={danger ? 'danger' : undefined} onClick={() => setChoice(key)}>
+            <button
+              key={key}
+              type="button"
+              className={danger ? 'danger' : undefined}
+              onClick={() => setChoice(key)}
+            >
               <Icon size={16} />
               {label}
               <ChevronRight size={14} />
@@ -205,7 +219,11 @@ function SecretDialog({ secret, onClose }: { secret: string; onClose: () => void
         <CopyValue label="Client secret" value={secret} sensitive />
       </div>
       <label className="ad-check">
-        <input type="checkbox" checked={saved} onChange={(event) => setSaved(event.target.checked)} />
+        <input
+          type="checkbox"
+          checked={saved}
+          onChange={(event) => setSaved(event.target.checked)}
+        />
         I have stored this secret safely.
       </label>
       <Button className="mt-4 w-full" disabled={!saved} onClick={onClose}>
@@ -225,7 +243,17 @@ export function AppDetail() {
           <>
             <PageTitle
               title={app.name}
-              description={'OAuth client · ' + app.id}
+              mark={<ApplicationMark application={app} />}
+              description={
+                <a
+                  className="inline-link inline-flex items-center gap-1"
+                  href={app.website}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {host(app.website)} <ArrowUpRight size={13} />
+                </a>
+              }
               back={{ path: '/admin/applications', label: 'All applications' }}
             >
               <Badge tone={app.enabled ? 'good' : 'bad'}>
@@ -234,25 +262,15 @@ export function AppDetail() {
             </PageTitle>
             <div className="ad-grid">
               <section className="ad-card">
-                <div className="ad-app-head">
-                  <AppMark app={app} size={52} />
-                  <div>
-                    <h2>{app.name}</h2>
-                    <a className="ad-text-link" href={app.website} target="_blank" rel="noreferrer">
-                      Visit website <ArrowUpRight size={13} />
-                    </a>
-                  </div>
-                </div>
+                <h2>OAuth client</h2>
+                <CopyValue label="Client ID" value={app.id} />
+                <CopyValue label="Callback URL" value={app.callback} />
                 <dl className="ad-facts">
                   <div>
-                    <dt>Callback URL</dt>
-                    <dd>
-                      <code>{app.callback}</code>
-                    </dd>
-                  </div>
-                  <div>
                     <dt>Scopes</dt>
-                    <dd>{app.scopes.join(', ')}</dd>
+                    <dd>
+                      <Scopes scopes={app.scopes} />
+                    </dd>
                   </div>
                   <div>
                     <dt>Created</dt>
@@ -267,7 +285,6 @@ export function AppDetail() {
                     </dd>
                   </div>
                 </dl>
-                <CopyValue label="Client ID" value={app.id} />
               </section>
               <Manage app={app} reload={reload} onSecret={setSecret} />
             </div>
@@ -280,7 +297,7 @@ export function AppDetail() {
 }
 
 const SCOPES = [
-  { id: 'openid', label: 'openid', detail: 'Required. Verify the user’s identity.', fixed: true },
+  { id: 'openid', label: 'openid', detail: 'Verify the user’s identity.', fixed: true },
   { id: 'profile', label: 'profile', detail: 'Read the user’s name.' },
   { id: 'email', label: 'email', detail: 'Read the user’s email address.' },
 ]
@@ -329,6 +346,8 @@ function AppFormPage({ app }: { app?: RegisteredApp }) {
   const navigate = useNavigate()
   const file = useRef<HTMLInputElement>(null)
   const [logo, setLogo] = useState<string | null>(app?.logo ?? null)
+  const [previewName, setPreviewName] = useState(app?.name ?? '')
+  const backPath = app ? '/admin/applications/' + app.id : '/admin/applications'
   const [logoError, setLogoError] = useState('')
   const [scopes, setScopes] = useState<string[]>(app?.scopes ?? ['openid', 'profile', 'email'])
   const [code, setCode] = useState('')
@@ -356,13 +375,8 @@ function AppFormPage({ app }: { app?: RegisteredApp }) {
     <>
       <PageTitle
         title={app ? 'Edit application' : 'Register application'}
-        description={
-          app
-            ? 'Update how this application appears and which user data it may request.'
-            : 'Create credentials for a trusted website that will use Chetqn Auth.'
-        }
         back={{
-          path: app ? '/admin/applications/' + app.id : '/admin/applications',
+          path: backPath,
           label: app ? 'Back to application' : 'All applications',
         }}
       />
@@ -391,42 +405,8 @@ function AppFormPage({ app }: { app?: RegisteredApp }) {
           }
         })}
       >
-        <section className="ad-card">
+        <section className="ad-card ad-app-fields">
           <h2>Application details</h2>
-          <p className="ad-sub">
-            These values appear on the sign-in screen. The callback URL must match the application
-            exactly.
-          </p>
-          <Field
-            action={action}
-            name="name"
-            label="Application name"
-            placeholder="GoLink"
-            maxLength={64}
-            autoComplete="off"
-          />
-          <div className="ad-form-grid">
-            <Field
-              action={action}
-              name="website"
-              label="Website URL"
-              type="url"
-              placeholder="https://golink.example.com"
-              maxLength={1000}
-              autoComplete="off"
-              spellCheck={false}
-            />
-            <Field
-              action={action}
-              name="callback"
-              label="Callback URL"
-              type="url"
-              placeholder="https://golink.example.com/callback"
-              maxLength={1000}
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </div>
           <div className="ad-logo-row">
             <label className="ad-logo-field">
               <span className="ad-logo-empty">
@@ -434,9 +414,9 @@ function AppFormPage({ app }: { app?: RegisteredApp }) {
               </span>
               <span>
                 <strong>Application logo</strong>
-                <small>Square JPG, PNG or WebP. Resized to 256 × 256.</small>
+                <small>Square JPG, PNG or WebP</small>
               </span>
-              <span>{logo ? 'Replace' : 'Choose logo'}</span>
+              <span>{logo ? 'Replace' : 'Upload'}</span>
               <input
                 ref={file}
                 className="sr-only"
@@ -447,9 +427,14 @@ function AppFormPage({ app }: { app?: RegisteredApp }) {
               />
             </label>
             {logo && (
-              <Button type="button" size="sm" variant="outline" onClick={() => setLogo(null)}>
-                <X size={14} />
-                Remove
+              <Button
+                type="button"
+                aria-label="Remove logo"
+                size="icon"
+                variant="ghost"
+                onClick={() => setLogo(null)}
+              >
+                <X size={15} />
               </Button>
             )}
           </div>
@@ -458,10 +443,49 @@ function AppFormPage({ app }: { app?: RegisteredApp }) {
               {logoError}
             </p>
           )}
+          <Field
+            action={action}
+            name="name"
+            label="Application name"
+            placeholder="GoLink"
+            maxLength={64}
+            autoComplete="off"
+            defaultValue={app?.name}
+            onChange={(event) => setPreviewName(event.target.value)}
+          />
+          <Field
+            action={action}
+            name="website"
+            label="Website URL"
+            type="url"
+            placeholder="https://golink.example"
+            maxLength={1000}
+            autoComplete="off"
+            spellCheck={false}
+            defaultValue={app?.website}
+          />
+          <Field
+            action={action}
+            name="callback"
+            label="Callback URL"
+            type="url"
+            placeholder="https://golink.example/cb"
+            maxLength={1000}
+            autoComplete="off"
+            spellCheck={false}
+            defaultValue={app?.callback}
+          />
+          <p className="ad-sub">Must match your app’s redirect URI exactly.</p>
         </section>
-        <section className="ad-card">
+        <section className="ad-card ad-preview" aria-label="Sign-in preview">
+          <ConnectedMarks application={{ logo }} />
+          <div>
+            <p>Sign-in preview</p>
+            <h2>Continue to {previewName.trim() || 'your app'}</h2>
+          </div>
+        </section>
+        <section className="ad-card ad-access">
           <h2>Data access</h2>
-          <p className="ad-sub">OpenID Connect scopes this application may request.</p>
           <div className="ad-scopes">
             {SCOPES.map((scope) => (
               <label className="ad-scope" key={scope.id}>
@@ -472,23 +496,29 @@ function AppFormPage({ app }: { app?: RegisteredApp }) {
                   onChange={() => toggle(scope.id)}
                 />
                 <span>
-                  <strong>{scope.label}</strong>
+                  <code>{scope.label}</code>
                   <small>{scope.detail}</small>
                 </span>
+                {scope.fixed && <small>Required</small>}
               </label>
             ))}
           </div>
         </section>
-        <section className="ad-card">
-          <h2>Confirm with authenticator</h2>
-          <p className="ad-sub">
-            Use a fresh six-digit code. If you just used one, wait for it to change.
-          </p>
+        <section className="ad-card ad-confirm">
+          <div>
+            <h2>Authenticator code</h2>
+            <p className="ad-sub">Use a fresh six-digit code from your app.</p>
+          </div>
           <CodeField action={action} value={code} onChange={setCode} />
+          <div className="ad-confirm-actions">
+            <Button size="sm" variant="outline" asChild>
+              <Link to={backPath}>Cancel</Link>
+            </Button>
+            <Button type="submit" size="sm" busy={action.pending}>
+              {app ? 'Save changes' : 'Register application'}
+            </Button>
+          </div>
           <FormError message={action.error} />
-          <Button type="submit" busy={action.pending} className="mt-6">
-            {app ? 'Save changes' : 'Register application'}
-          </Button>
         </section>
       </form>
       {created?.secret && (

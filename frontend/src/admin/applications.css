@@ -1,0 +1,259 @@
+.ad-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+  gap: var(--grid-gap);
+}
+.ad-form .ad-app-fields {
+  grid-row: span 2;
+}
+.ad-logo-row,
+.ad-logo-field,
+.ad-preview,
+.ad-scope,
+.ad-check,
+.ad-confirm-actions {
+  display: flex;
+  align-items: center;
+}
+.ad-logo-row {
+  gap: 5px;
+  margin-top: 21px;
+}
+.ad-logo-field {
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+  cursor: pointer;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.ad-logo-field:focus-within {
+  outline: 2px solid var(--foreground);
+  outline-offset: 4px;
+}
+.ad-logo-empty {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+  width: 48px;
+  aspect-ratio: 1;
+  background: var(--subtle);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+}
+.ad-logo-field strong {
+  font-weight: 600;
+}
+.ad-logo-field small,
+.ad-scope small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+.ad-logo-field > span:last-of-type {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 6px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  border: 1px solid var(--rim);
+  background: var(--secondary);
+  box-shadow: var(--surface-shadow);
+}
+.ad-logo-field:hover > span:last-of-type {
+  background: var(--accent);
+  border-color: var(--hover);
+}
+.ad-app-fields .field {
+  margin-top: 17px;
+}
+.ad-app-fields [data-slot='input'] {
+  font-size: 14px;
+  height: 43px;
+}
+.ad-form .ad-sub {
+  font-size: 12.5px;
+}
+.ad-form .ad-preview {
+  min-height: 116px;
+  gap: 21px;
+  background: radial-gradient(ellipse 70% 150% at 0% 0%, var(--ghost), transparent), var(--card);
+}
+.ad-preview .connected-marks {
+  --mark-size: 40px;
+  gap: 9px;
+  margin: 0;
+}
+.ad-preview .bridge-dots {
+  transform: scale(0.5);
+  margin: 0 4px;
+}
+.ad-preview p {
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  margin-bottom: 4px;
+}
+.ad-preview h2 {
+  font-size: 17px;
+}
+.ad-scopes {
+  margin-top: 12px;
+}
+.ad-scope {
+  cursor: pointer;
+  gap: 12px;
+  min-height: 68px;
+  padding-block: 10px;
+}
+.ad-scope + .ad-scope {
+  border-top: 1px solid var(--border);
+}
+.ad-scope > small {
+  white-space: nowrap;
+  margin: 0 0 0 auto;
+  font-size: 12px;
+}
+.ad-scope:has(input:disabled) {
+  cursor: default;
+}
+.ad-scope input,
+.ad-check input {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  accent-color: var(--primary);
+}
+.ad-scope code {
+  font-size: 12.5px;
+  letter-spacing: -0.035em;
+}
+.ad-form .ad-confirm {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(235px, 285px) max-content;
+  align-items: center;
+  gap: 16px;
+}
+.ad-confirm h2 {
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.ad-confirm .ad-sub {
+  margin-top: 5px;
+}
+.ad-confirm .code-field,
+.ad-confirm .form-error {
+  margin-top: 0;
+}
+.ad-confirm .form-error {
+  grid-column: 1/-1;
+}
+.ad-confirm .otp-group {
+  gap: 5px;
+}
+.ad-confirm .otp-digit {
+  height: 44px;
+  border-radius: 10px;
+  font-size: 19px;
+}
+.ad-confirm-actions {
+  gap: 12px;
+  justify-content: flex-end;
+}
+.ad-confirm-actions [data-slot='button'] {
+  height: 44px;
+}
+.ad-check {
+  gap: 10px;
+  margin-top: 18px;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.ad-secret-box .ad-value code {
+  letter-spacing: 0;
+}
+@media (max-width: 1200px) and (min-width: 941px), (max-width: 920px) {
+  .ad-form .ad-confirm {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .ad-confirm-actions {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 1050px) and (min-width: 941px), (max-width: 790px) {
+  .ad-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ad-form .ad-app-fields {
+    grid-row: auto;
+  }
+  .ad-form .ad-preview {
+    gap: 18px;
+    min-height: 98px;
+  }
+}
+@media (max-width: 600px) {
+  .ad-form .ad-confirm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ad-confirm-actions {
+    display: grid;
+    grid-template-columns: 1fr 1.6fr;
+    gap: 10px;
+  }
+  .ad-confirm-actions [data-slot='button'] {
+    padding-inline: 8px;
+    font-size: 13px;
+    height: 40px;
+  }
+  .ad-confirm .otp-digit {
+    height: 50px;
+  }
+  .ad-logo-empty {
+    width: 38px;
+    border-radius: 10px;
+  }
+  .ad-logo-field {
+    gap: 10px;
+    font-size: 13px;
+  }
+  .ad-logo-field small {
+    font-size: 11px;
+  }
+  .ad-logo-field > span:last-of-type {
+    font-size: 12px;
+    padding: 6px 9px;
+  }
+  .ad-logo-row button {
+    width: 26px;
+  }
+  .ad-scope {
+    min-height: 62px;
+  }
+  .ad-preview .connected-marks {
+    --mark-size: 38px;
+  }
+}
+@media (max-width: 359px) {
+  .ad-logo-field {
+    gap: 7px;
+  }
+  .ad-confirm .otp-digit {
+    height: 44px;
+  }
+  .ad-confirm-actions [data-slot='button'] {
+    font-size: 12px;
+  }
+  .ad-preview .connected-marks {
+    --mark-size: 32px;
+  }
+}
+@supports (-webkit-touch-callout: none) {
+  .ad-app-fields [data-slot='input'] {
+    font-size: 16px;
+  }
+}

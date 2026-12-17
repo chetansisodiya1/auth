@@ -21,7 +21,7 @@ export function ForgotPassword() {
     <AuthFrame centered={Boolean(result)}>
       {result ? (
         <>
-          <Intro title="Check your email" icon={MailCheck} centered>
+          <Intro title="Check your email" icon={MailCheck}>
             If an account exists for <b>{result.address}</b>, you’ll get a link to reset your
             password.
           </Intro>
@@ -35,12 +35,14 @@ export function ForgotPassword() {
                 No demo account matches this address. Try {session.demo.email}.
               </p>
             ))}
-          <button
-            className="inline-link mt-5 text-sm font-medium"
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-6 w-full"
             onClick={() => setResult(undefined)}
           >
             Try another email
-          </button>
+          </Button>
         </>
       ) : (
         <form

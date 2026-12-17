@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
-  ArrowRight,
+  ChevronRight,
+  ChevronLeft,
   Check,
   Copy,
   LoaderCircle,
@@ -76,9 +77,11 @@ export function PageTitle({
   description,
   children,
   back,
+  mark,
 }: {
   title: string
-  description?: string
+  description?: ReactNode
+  mark?: ReactNode
   children?: ReactNode
   back?: { path: string; label: string }
 }) {
@@ -90,12 +93,16 @@ export function PageTitle({
           {back.label}
         </Link>
       )}
-      <div className="ad-page-title">
+      <div className={mark ? 'ad-page-title ad-detail-title' : 'ad-page-title'}>
+        {mark}
         <div>
-          <h1>{title}</h1>
+          <div className="ad-heading">
+            <h1>{title}</h1>
+            {mark && children}
+          </div>
           {description && <p>{description}</p>}
         </div>
-        {children}
+        {!mark && children}
       </div>
     </>
   )
@@ -132,22 +139,22 @@ export function Pager({ page, onPage }: { page: Page<unknown>; onPage: (value: n
       </span>
       <div>
         <Button
-          variant="outline"
+          variant="ghost"
           size="icon"
           aria-label="Previous page"
           onClick={() => onPage(page.page - 1)}
           disabled={page.page === 1}
         >
-          <ArrowLeft size={15} />
+          <ChevronLeft size={16} />
         </Button>
         <Button
-          variant="outline"
+          variant="ghost"
           size="icon"
           aria-label="Next page"
           onClick={() => onPage(page.page + 1)}
           disabled={first + page.pageSize >= page.total}
         >
-          <ArrowRight size={15} />
+          <ChevronRight size={16} />
         </Button>
       </div>
     </div>
@@ -288,13 +295,14 @@ export function Badge({
   return <span className={'ad-badge ' + tone}>{children}</span>
 }
 
-export function When({ value }: { value: number | string | null }) {
+export function When({ value, compact }: { value: number | string | null; compact?: boolean }) {
   if (!value) return <>Unavailable</>
   const date = new Date(value)
   return (
     <time dateTime={date.toISOString()} title={date.toLocaleString()}>
-      {date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-      {' · '}
+      {(!compact || date.toDateString() !== new Date().toDateString()) &&
+        date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) +
+          ' · '}
       {date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
     </time>
   )

@@ -59,16 +59,20 @@ export function Tools() {
           Demo
         </button>
       )}
-      <Button
-        variant="ghost"
+      <button
         type="button"
-        size="icon"
+        className="theme-switch"
         aria-label={'Switch to ' + next + ' mode'}
         title={'Switch to ' + next + ' mode'}
         onClick={toggle}
       >
-        {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
-      </Button>
+        <span className={theme === 'light' ? 'selected' : undefined}>
+          <Sun size={16} strokeWidth={1.8} />
+        </span>
+        <span className={theme === 'dark' ? 'selected' : undefined}>
+          <Moon size={16} strokeWidth={1.8} />
+        </span>
+      </button>
       {demo && showDemo && (
         <Dialog
           onClose={() => setShowDemo(false)}

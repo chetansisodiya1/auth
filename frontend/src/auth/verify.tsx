@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Clock3, MailCheck, ShieldCheck } from 'lucide-react'
+import { Clock3, Fingerprint, KeyRound, MailCheck, Timer } from 'lucide-react'
 import { Navigate } from 'react-router'
 import { z } from 'zod'
 import { useSession } from '@/lib/session'
@@ -26,14 +26,15 @@ function Resend({
     return () => window.clearTimeout(timer)
   }, [left, now])
   return (
-    <div className="mt-5 border-t border-input pt-4 text-[13.5px] tracking-[-.12px]">
+    <div className="mt-5 text-[13.5px]">
       <p className="mb-1 text-muted-foreground">No email yet? Check your spam folder.</p>
       <button
         type="button"
-        className="inline-link py-1 font-medium tabular-nums disabled:font-normal disabled:text-muted-foreground"
+        className="inline-link inline-flex items-center gap-2 py-1 font-medium tabular-nums disabled:font-normal disabled:text-muted-foreground"
         disabled={disabled || left > 0}
         onClick={onResend}
       >
+        <Timer size={16} />
         {left ? 'Resend code in ' + left + 's' : 'Resend code'}
       </button>
     </div>
@@ -62,7 +63,7 @@ export function VerifyEmail() {
           finish(await send('/auth/verify-email', data)),
         )}
       >
-        <Intro centered icon={MailCheck} title="Check your email">
+        <Intro icon={MailCheck} title="Check your email">
           Enter the 6-digit code sent to
           <br />
           <b dir="ltr">{challenge.email}</b>
@@ -99,7 +100,7 @@ export function VerifyEmail() {
 }
 
 export function TwoStep() {
-  const { session, send, finish, authPath } = useSession()
+  const { session, send, finish, authPath, application } = useSession()
   const challenge = session.challenge
   const action = useAction()
   if (challenge?.step !== 'two-factor') return <Navigate replace to={authPath('/sign-in')} />
@@ -107,7 +108,11 @@ export function TwoStep() {
     <AuthFrame centered>
       <VerificationForm
         intro={(recovery) => (
-          <Intro centered icon={ShieldCheck} title="Two-step verification">
+          <Intro
+            icon={recovery ? KeyRound : Fingerprint}
+            application={application}
+            title={recovery ? 'Use a recovery code' : 'Two-step verification'}
+          >
             {recovery
               ? 'Enter one of your unused recovery codes.'
               : 'Enter the 6-digit code from your authenticator app.'}

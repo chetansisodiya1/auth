@@ -41,7 +41,7 @@ export function EditProfile({ user, onClose }: CloseProps & { user: Account }) {
           onClose()
         })}
       >
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="mt-5 flex items-center gap-4">
           <Avatar name={user.name} avatar={avatar} />
           <input
             type="file"
@@ -54,28 +54,33 @@ export function EditProfile({ user, onClose }: CloseProps & { user: Account }) {
               event.target.value = ''
             }}
           />
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            busy={processing}
-            onClick={() => input.current?.click()}
-          >
-            {avatar ? 'Change photo' : 'Add photo'}
-          </Button>
-          {avatar && (
-            <button
-              type="button"
-              className="inline-link text-sm text-muted-foreground"
-              disabled={processing}
-              onClick={() => {
-                setAvatar(null)
-                setPhotoError('')
-              }}
-            >
-              Remove
-            </button>
-          )}
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                busy={processing}
+                onClick={() => input.current?.click()}
+              >
+                {avatar ? 'Change photo' : 'Add photo'}
+              </Button>
+              {avatar && (
+                <button
+                  type="button"
+                  className="inline-link text-sm text-muted-foreground"
+                  disabled={processing}
+                  onClick={() => {
+                    setAvatar(null)
+                    setPhotoError('')
+                  }}
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+            <p className="mt-1.5 text-[12.5px] text-muted-foreground">Square JPG, PNG or WebP</p>
+          </div>
         </div>
         <FormError message={photoError} />
         <Field

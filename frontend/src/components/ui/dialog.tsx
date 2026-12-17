@@ -21,7 +21,7 @@ export function Dialog({ title, description, children, onClose, locked }: Dialog
       }}
     >
       <Primitive.Portal>
-        <Primitive.Overlay className="dialog-overlay fixed inset-0 z-40 bg-black/45 backdrop-blur-[3px]" />
+        <Primitive.Overlay className="dialog-overlay fixed inset-0 z-40 bg-[light-dark(#11111645,#07070a98)] backdrop-blur-[5px]" />
         <Primitive.Content
           onOpenAutoFocus={() => {
             trigger.current = document.activeElement as HTMLElement | null
@@ -31,9 +31,9 @@ export function Dialog({ title, description, children, onClose, locked }: Dialog
             if (trigger.current?.isConnected) trigger.current.focus({ preventScroll: true })
           }}
           {...(!description && { 'aria-describedby': undefined })}
-          className="panel dialog-content fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-32px)] w-[min(416px,100%-32px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain outline-none"
+          className="panel dialog-content fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-32px)] w-[min(420px,100%-32px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain outline-none"
         >
-          <Primitive.Title className="pr-6 text-[21px] leading-[1.25] font-semibold tracking-[-.6px]">
+          <Primitive.Title className="pr-6 text-[21px] leading-[1.25] font-semibold tracking-[-.04em] max-sm:text-[19px]">
             {title}
           </Primitive.Title>
           {description && (

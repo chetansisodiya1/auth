@@ -1,103 +1,255 @@
 @layer utilities {
-  .account {
-    max-width: 674px;
-    margin-inline: auto;
-    padding: 70px 20px max(48px, env(safe-area-inset-bottom));
+  .account-shell {
+    min-height: 100vh;
+    min-height: 100dvh;
+    font-size: 14px;
+    background: radial-gradient(ellipse 80% 400px at 50% 16%, var(--card), transparent);
   }
-  .account .tools {
-    position: absolute;
-    top: 20px;
-    right: 24px;
+  .account-header {
+    padding-top: env(safe-area-inset-top);
+    border-bottom: 1px solid var(--border);
+    background: var(--card);
   }
-  .account .panel {
-    box-shadow:
-      inset 0 1px var(--edge),
-      0 3px 10px var(--depth);
+  .account-bar,
+  .account-tools,
+  .tabs,
+  .tabs a,
+  .section-heading,
+  .setting,
+  .contact,
+  .person,
+  .profile-band,
+  .account-id,
+  .provider-pair,
+  .status {
+    display: flex;
+    align-items: center;
+  }
+  .account-bar {
+    max-width: 1130px;
+    margin: auto;
+    min-height: 75px;
+    gap: 52px;
+    padding-inline: max(36px, env(safe-area-inset-left)) max(36px, env(safe-area-inset-right));
   }
   .tabs {
-    display: flex;
-    gap: clamp(14px, 5vw, 29px);
-    margin: 29px 0 28px;
+    align-items: stretch;
+    align-self: stretch;
+    gap: 29px;
     color: var(--muted-foreground);
     font-size: 14.5px;
-    letter-spacing: -0.14px;
-    border-bottom: 1px solid var(--border);
+    letter-spacing: -0.017em;
+    font-weight: 500;
   }
   .tabs a {
-    padding: 11px 0 14px;
     position: relative;
+    gap: 5px;
   }
-  .tabs a:hover {
+  .tabs a:hover,
+  .tabs a[aria-current] {
     color: var(--foreground);
   }
   .tabs a[aria-current] {
-    color: var(--foreground);
-    font-weight: 500;
+    font-weight: 600;
   }
   .tabs a[aria-current]::after {
     content: '';
     position: absolute;
-    height: 2px;
     inset: auto 0 -1px;
-    border-radius: 10px;
+    height: 2px;
     background: var(--foreground);
+    border-radius: 3px;
+  }
+  .account-tools {
+    gap: 19px;
+    margin-left: auto;
+    color: var(--text);
+    font-size: 13.8px;
+  }
+  .account-tools .tools::after {
+    content: '';
+    height: 17px;
+    width: 1px;
+    background: var(--rim);
+    margin-left: 15px;
+  }
+  .account {
+    width: min(100%, 788px);
+    margin: auto;
+    padding: 54px max(34px, env(safe-area-inset-right)) max(50px, env(safe-area-inset-bottom))
+      max(34px, env(safe-area-inset-left));
+  }
+  .profile-card {
+    border-radius: 21px;
+    overflow: hidden;
+    box-shadow:
+      0 2px 5px -2px var(--depth),
+      0 20px 44px -20px var(--depth),
+      inset 0 1px var(--edge);
   }
   .person {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-    padding: 27px 25px;
+    isolation: isolate;
+    position: relative;
+    overflow: hidden;
+    gap: 22px;
+    padding: 32px;
+    background: linear-gradient(
+      104deg,
+      transparent 25%,
+      light-dark(#eaeaf041, #25252955) 58%,
+      light-dark(#e4e4e9, #34353b) 136%
+    );
   }
-  .avatar {
-    flex-shrink: 0;
-    width: 59px;
-    height: 59px;
+  .profile-watermark {
+    position: absolute;
+    z-index: -1;
+    right: -78px;
+    top: 50%;
+    transform: translateY(-50%);
     display: grid;
     place-items: center;
-    border-radius: 50%;
-    color: var(--primary-foreground);
-    background: var(--primary);
-    font-size: 21px;
-    font-weight: 550;
-    letter-spacing: -0.8px;
+    width: 440px;
+    aspect-ratio: 1;
+    opacity: 0.49;
+    mask-image: linear-gradient(90deg, transparent, black 38%);
+    pointer-events: none;
+  }
+  .brand-halo {
+    position: absolute;
+    width: 100%;
+    color: light-dark(#868692, #a6a6b0);
+    opacity: 0.79;
+  }
+  .profile-watermark > svg:last-child {
+    opacity: 0.19;
+    transform: rotate(-16deg);
+  }
+  .avatar {
+    display: grid;
+    place-items: center;
+    width: 60px;
+    aspect-ratio: 1;
+    flex: none;
     overflow: hidden;
+    border-radius: 50%;
+    background: linear-gradient(light-dark(#f3f3f5, #35353a), light-dark(#e7e7ea, #2a2a2f));
+    font-weight: 500;
+    font-size: 20px;
+    letter-spacing: -0.032em;
+  }
+  .person .avatar {
+    width: 68px;
+    color: var(--primary-foreground);
+    border: 1px solid var(--foreground);
+    background: linear-gradient(
+      150deg,
+      light-dark(#4a4b50, white),
+      light-dark(#18181a, #dedee1) 72%
+    );
+    box-shadow:
+      0 0 0 3px var(--card),
+      0 0 0 4px var(--rim),
+      inset 0 1px 1px #ffffff4a,
+      0 6px 12px -4px #0004;
+    font-size: 22px;
+    letter-spacing: -0.05em;
+  }
+  .profile-meta {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .person h1 {
-    font-size: 21px;
-    letter-spacing: -0.6px;
+    font-size: 26px;
     font-weight: 600;
-    line-height: 1.23;
-    overflow-wrap: anywhere;
+    letter-spacing: -0.043em;
+    line-height: 1.2;
   }
   .contact {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+    margin-top: 6px;
+    gap: 7px;
+    font-size: 15px;
     color: var(--muted-foreground);
-    font-size: 14.5px;
-    margin-top: 4px;
+  }
+  .profile-band {
+    min-height: 60px;
+    padding: 10px 23px 10px 27px;
+    gap: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .profile-band > button,
+  .setting .mini {
+    height: 32px;
+    padding-inline: 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    gap: 6px;
+  }
+  .profile-band > button {
+    margin-left: auto;
+  }
+  .account-id {
+    min-width: 0;
+    gap: 9px;
+    color: var(--muted-foreground);
+    font-size: 13px;
+  }
+  .account-id > span {
+    color: var(--text);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .account-id code {
+    font-size: 12px;
+    letter-spacing: -0.035em;
     overflow-wrap: anywhere;
+    user-select: all;
+  }
+  .account-id button {
+    width: 32px;
+    height: 32px;
+    margin-left: -8px;
+  }
+  .security .account-id {
+    padding: 20px 4px 0;
+  }
+  .security .account-id > span {
+    font-weight: 400;
+    color: inherit;
   }
   .section {
-    margin-top: 31px;
+    margin-top: 34px;
   }
-  .section h2 {
-    font-size: 16px;
-    letter-spacing: -0.28px;
-    font-weight: 550;
-    margin: 0 0 13px 2px;
+  .security .section {
+    margin-top: 27px;
+  }
+  .security .section:first-of-type {
+    margin-top: 0;
+  }
+  .section-heading {
+    justify-content: space-between;
+    margin: 0 1px 13px;
+    color: var(--muted-foreground);
+    font-size: 13.5px;
+    font-weight: 500;
+  }
+  .section-heading h2 {
+    color: var(--foreground);
+    font-size: 17.5px;
+    letter-spacing: -0.032em;
+    font-weight: 600;
+    line-height: 1.2;
   }
   .settings {
-    padding: 0 24px;
-    border-radius: 16px;
+    padding-inline: 22px;
   }
   .setting {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    min-height: 86px;
-    padding-block: 12px;
+    min-height: 77px;
+    gap: 15px;
+    padding-block: 13px;
     position: relative;
+  }
+  .security .setting {
+    min-height: 72px;
   }
   .setting + .setting {
     border-top: 1px solid var(--border);
@@ -105,117 +257,223 @@
   .setting-icon {
     display: grid;
     place-items: center;
-    background: var(--secondary);
+    width: 38px;
+    height: 38px;
+    flex: none;
+    color: var(--text);
+    background: var(--subtle);
     border: 1px solid var(--border);
     border-radius: 11px;
-    width: 36px;
-    height: 36px;
-    flex-shrink: 0;
   }
   .setting h3 {
-    font-size: 15px;
-    font-weight: 500;
-    letter-spacing: -0.2px;
-    line-height: 1.3;
-  }
-  .setting p {
-    font-size: 14px;
-    color: var(--muted-foreground);
-    margin-top: 4px;
-    letter-spacing: -0.13px;
-    line-height: 1.5;
+    font-size: 14.5px;
+    letter-spacing: -0.017em;
+    font-weight: 600;
+    line-height: 1.35;
     overflow-wrap: anywhere;
   }
+  .setting p {
+    text-wrap: pretty;
+    font-size: 13.5px;
+    color: var(--muted-foreground);
+    margin-top: 3px;
+    letter-spacing: -0.011em;
+    line-height: 1.42;
+    overflow-wrap: anywhere;
+  }
+  .session-link {
+    color: var(--muted-foreground);
+  }
+  .session-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .setting:has(.session-link:hover) h3 {
+    text-decoration: underline;
+  }
+  .session-link:focus-visible {
+    outline: none;
+  }
+  .session-link:focus-visible::after {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  .provider-pair {
+    gap: 9px;
+  }
+  .provider-pair:empty {
+    display: none;
+  }
   .status {
-    display: flex;
-    align-items: center;
     color: var(--success);
-    font-size: 12.5px;
-    letter-spacing: -0.07px;
+    border: 1px solid color-mix(in srgb, currentColor 13%, transparent);
+    background: color-mix(in srgb, currentColor 6%, transparent);
+    border-radius: 30px;
+    padding: 3px 9px;
     gap: 6px;
+    line-height: 1.38;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: -0.006em;
+    white-space: nowrap;
+  }
+  .status.offline {
+    color: var(--muted-foreground);
   }
   .status::before {
     content: '';
-    background: currentColor;
-    width: 6px;
     height: 6px;
+    width: 6px;
     border-radius: 50%;
-  }
-  .account .mini {
-    box-shadow: 0 1px 2px var(--depth);
-  }
-  .link-out {
-    display: flex;
-    align-items: center;
-    color: var(--muted-foreground);
-    gap: 7px;
-    font-weight: 450;
-    font-size: 14px;
-    margin: 18px 2px 0 auto;
-    width: max-content;
+    background: currentColor;
   }
   .mobile-label {
     display: none;
   }
-  @media (max-width: 660px) {
-    .account {
-      padding-top: max(46px, env(safe-area-inset-top));
+  @media (max-width: 760px) {
+    .account-bar {
+      flex-wrap: wrap;
+      gap: 0;
+      padding-inline: max(21px, env(safe-area-inset-left)) max(21px, env(safe-area-inset-right));
     }
-    .account .tools {
-      position: static;
-      margin-right: 12px;
+    .account-bar > a svg {
+      width: 32px;
+      height: 32px;
+    }
+    .account-tools {
+      height: 70px;
+      gap: 12px;
+    }
+    .account-tools .tools::after {
+      margin-left: 8px;
     }
     .tabs {
-      margin: 21px 0 23px;
+      order: 1;
+      flex-basis: 100%;
+      height: 45px;
+      gap: clamp(14px, 6vw, 26px);
+      font-size: 14px;
     }
-    .person {
-      gap: 12px;
-      padding: 21px 16px;
+    .account {
+      padding-top: 26px;
+      padding-inline: max(17px, env(safe-area-inset-left)) max(17px, env(safe-area-inset-right));
     }
-    .avatar {
-      width: 48px;
-      height: 48px;
-      font-size: 17px;
+  }
+  @media (max-width: 660px) {
+    .section {
+      margin-top: 28px;
     }
-    .person h1 {
-      font-size: 18px;
-      letter-spacing: -0.45px;
+    .section-heading {
+      margin-inline: 2px;
+      margin-bottom: 12px;
+      font-size: 13px;
     }
-    .contact {
-      font-size: 13.5px;
-      gap: 4px;
-    }
-    .account .mini {
-      width: 35px;
-      height: 35px;
+    .section-heading h2 {
+      font-size: 16px;
     }
     .settings {
-      padding: 0 15px;
+      padding-inline: 16px;
       border-radius: 15px;
     }
     .setting {
-      min-height: 88px;
       gap: 11px;
+      min-height: 74px;
     }
-    .setting p {
-      font-size: 13.5px;
+    .security .setting {
+      min-height: 70px;
+    }
+    .setting-icon {
+      height: 34px;
+      width: 34px;
+      border-radius: 10px;
+    }
+    .setting-icon svg {
+      width: 17px;
+      height: 17px;
     }
     .setting h3 {
-      font-size: 14.5px;
+      font-size: 14px;
     }
-    .section h2 {
-      font-size: 15.5px;
-      margin-bottom: 12px;
+    .setting p {
+      font-size: 12.75px;
     }
-    .section {
-      margin-top: 27px;
-    }
-    .status {
-      font-size: 12px;
+    .provider-pair {
       gap: 5px;
     }
-    .link-out {
-      font-size: 13.5px;
+    .provider-pair svg {
+      width: 16px;
+      height: 16px;
+    }
+    .status {
+      font-size: 11.5px;
+      padding: 3px 8px;
+    }
+    .status + svg {
+      margin-left: -4px;
+    }
+    .person {
+      padding: 26px 21px;
+      gap: 15px;
+    }
+    .person .avatar {
+      width: 51px;
+      font-size: 17px;
+    }
+    .person h1 {
+      font-size: 19px;
+      letter-spacing: -0.037em;
+    }
+    .contact {
+      font-size: 13.7px;
+      gap: 4px;
+      margin-top: 4px;
+    }
+    .contact svg {
+      width: 15px;
+      height: 15px;
+    }
+    .profile-watermark {
+      right: -200px;
+      width: 369px;
+      opacity: 0.34;
+      mask-image: linear-gradient(90deg, transparent, black 63%);
+    }
+    .profile-watermark > svg:last-child {
+      display: none;
+    }
+    .profile-band {
+      padding: 8px 15px;
+      min-height: 53px;
+    }
+    .profile-band > button {
+      padding-inline: 10px;
+      height: 33px;
+      font-size: 12.5px;
+    }
+    .account-id {
+      gap: 7px;
+      font-size: 12.5px;
+    }
+    .account-id > svg {
+      display: none;
+    }
+    .account-id code {
+      font-size: 11.5px;
+    }
+    .security .account-id {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 5px;
+    }
+    .security .account-id code {
+      grid-row: 2;
+      grid-column: 1;
+    }
+    .security .account-id button {
+      grid-row: 1/3;
+      grid-column: 2;
     }
     .desktop-label {
       display: none;
@@ -223,7 +481,8 @@
     .mobile-label {
       display: inline;
     }
-    .setting .row-action {
+    .setting .row-action,
+    .setting .row-action:is(:hover, :active) {
       position: static;
       padding: 0;
       width: 16px;
@@ -231,14 +490,13 @@
       background: transparent;
       border: none;
       color: var(--muted-foreground);
+      transform: none;
+      scale: 1;
     }
     .setting .row-action::after {
       content: '';
       position: absolute;
       inset: 0;
-    }
-    .setting .row-action:active {
-      transform: none;
     }
     .setting .row-action:focus-visible {
       outline: 0;
@@ -250,25 +508,50 @@
     }
   }
   @media (max-width: 359px) {
+    .account-bar {
+      padding-inline: 14px;
+    }
     .account {
       padding-inline: 12px;
     }
-    .settings {
+    .settings,
+    .profile-band {
       padding-inline: 11px;
     }
+    .profile-band > button {
+      font-size: 12px;
+      padding-inline: 8px;
+    }
+    .account-id {
+      gap: 5px;
+      font-size: 12px;
+    }
+    .profile-band .account-id {
+      display: grid;
+      grid-template-columns: auto auto;
+      gap: 1px 10px;
+    }
+    .profile-band .account-id button {
+      grid-area: 1 / 2 / 3;
+    }
+    .profile-band .account-id code {
+      grid-column: 1;
+    }
     .person {
-      padding-inline: 12px;
-      gap: 9px;
+      padding-inline: 15px;
+      gap: 12px;
     }
     .setting {
       gap: 8px;
     }
-    .account .setting-icon {
-      width: 31px;
-      height: 31px;
+    .setting-icon {
+      width: 30px;
+      height: 30px;
     }
     .status {
       font-size: 11px;
+      padding-inline: 6px;
+      gap: 4px;
     }
   }
 }

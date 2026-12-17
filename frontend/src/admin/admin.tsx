@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
+import { Dialog as Drawer } from 'radix-ui'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router'
 import {
   Activity,
   ArrowLeft,
+  ArrowUpRight,
   Blocks,
-  ChevronLeft,
+  ChevronRight,
   LayoutDashboard,
   LockKeyhole,
   Menu,
   Monitor,
+  PanelLeft,
   Settings2,
   ShieldCheck,
   Users,
@@ -17,6 +20,7 @@ import {
 import type { Account } from '@/lib/contracts'
 import { useSession } from '@/lib/session'
 import { useAction } from '@/lib/use-action'
+import { AuthFrame, Intro } from '@/auth/layout'
 import { Button } from '@/components/ui/button'
 import { Tools } from '@/components/tools'
 import { FormError } from '@/components/fields'
@@ -40,31 +44,107 @@ const sections = [
 function Unlock({ user }: { user: Account }) {
   const { send, update } = useSession()
   return (
-    <main className="auth-layout">
-      <div className="panel w-full max-w-[408px]">
-        <div className="mb-6 flex items-center justify-between">
-          <Monogram size={34} />
-          <Tools />
-        </div>
-        <h1 className="text-[23px] font-semibold tracking-tight">Unlock admin panel</h1>
-        <p className="mt-2 text-sm break-words text-muted-foreground">
-          Verify your identity as <strong>{user.email}</strong>. Access lasts 15 minutes.
-        </p>
+    <>
+      <div className="guest-tools">
+        <Tools />
+      </div>
+      <AuthFrame
+        footer={
+          <Link className="inline-link inline-flex items-center gap-2" to="/dashboard">
+            <ArrowLeft size={15} /> Back to account
+          </Link>
+        }
+      >
+        <Intro icon={ShieldCheck} title="Unlock admin panel">
+          Verify as <b>{user.email}</b>.<br />
+          Admin access lasts 15 minutes.
+        </Intro>
         <ProofForm
           label="Unlock admin panel"
           onConfirm={async (code) => update(await send('/account/admin/unlock', { code }))}
         />
+      </AuthFrame>
+    </>
+  )
+}
+
+function Navigation({ user, close }: { user: Account; close?: () => void }) {
+  return (
+    <>
+      <div className="ad-brand">
+        <Link to="/admin" aria-label="Admin overview" onClick={close}>
+          <Monogram size={35} />
+        </Link>
+        {close && (
+          <Drawer.Close asChild>
+            <Button variant="ghost" size="icon" aria-label="Close navigation">
+              <X size={18} />
+            </Button>
+          </Drawer.Close>
+        )}
       </div>
-      <Link className="ad-back mt-6" to="/dashboard">
-        <ArrowLeft size={14} />
-        Back to account
-      </Link>
-    </main>
+      <nav aria-label="Administration">
+        {sections.map(({ path, title, icon: Icon }) => (
+          <NavLink key={path} to={path} end={path === '/admin'} onClick={close}>
+            <Icon size={17} strokeWidth={1.8} />
+            {title}
+          </NavLink>
+        ))}
+      </nav>
+      {close && user.adminUntil && <LockTimer until={user.adminUntil} />}
+      <div className="ad-me">
+        <Link to="/dashboard" onClick={close}>
+          <span className="ad-avatar">
+            {user.avatar ? <img alt="" src={user.avatar} /> : initials(user.name)}
+          </span>
+          <span className="min-w-0">
+            <strong>{user.name}</strong>
+            <small>Back to account</small>
+          </span>
+          <ArrowUpRight size={15} />
+        </Link>
+      </div>
+    </>
+  )
+}
+
+function MobileNavigation({ user }: { user: Account }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Drawer.Root open={open} onOpenChange={setOpen}>
+      <Drawer.Trigger className="ad-menu" aria-label="Open navigation">
+        <Menu size={19} />
+      </Drawer.Trigger>
+      <Drawer.Portal>
+        <Drawer.Overlay className="dialog-overlay fixed inset-0 z-40 bg-black/40 backdrop-blur-sm" />
+        <Drawer.Content aria-describedby={undefined} className="ad-sidebar ad-drawer">
+          <Drawer.Title className="sr-only">Admin navigation</Drawer.Title>
+          <Navigation user={user} close={() => setOpen(false)} />
+        </Drawer.Content>
+      </Drawer.Portal>
+    </Drawer.Root>
+  )
+}
+
+function LockTimer({ until }: { until: number }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const seconds = Math.max(0, Math.ceil((until - now) / 1000))
+  const time = [Math.floor(seconds / 60), seconds % 60]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':')
+  return (
+    <span className="ad-lock-time">
+      Locks in <span role="timer">{time}</span>
+    </span>
   )
 }
 
 function Console({ user }: { user: Account }) {
-  const [open, setOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
   const location = useLocation()
   const { update, send } = useSession()
   const action = useAction()
@@ -74,59 +154,33 @@ function Console({ user }: { user: Account }) {
       (s.path !== '/admin' && location.pathname.startsWith(s.path + '/')),
   )
   return (
-    <div className="ad-shell">
-      <aside className="ad-sidebar">
-        <div className="ad-brand">
-          <Link to="/admin">
-            <Monogram size={30} />
-            <span>Chetqn Auth</span>
-          </Link>
-          <Button
-            className="ad-toggle"
-            size="icon"
-            variant="outline"
-            type="button"
-            aria-expanded={open}
-            aria-controls="admin-sections"
-            aria-label={open ? 'Close navigation' : 'Open navigation'}
-            onClick={() => setOpen(!open)}
-          >
-            {open ? <X size={18} /> : <Menu size={18} />}
-          </Button>
-        </div>
-        <div id="admin-sections" className={open ? 'ad-sections open' : 'ad-sections'}>
-          <nav aria-label="Administration">
-            <p className="ad-caption">Administration</p>
-            {sections.map(({ path, title, icon: Icon }) => (
-              <NavLink key={path} to={path} end={path === '/admin'} onClick={() => setOpen(false)}>
-                <Icon size={17} strokeWidth={1.8} />
-                {title}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="ad-me">
-            <Link to="/dashboard" aria-label="Back to account">
-              <span className="ad-avatar">{initials(user.name)}</span>
-              <span>
-                <strong>{user.name}</strong>
-                <small>Administrator</small>
-              </span>
-              <ChevronLeft size={15} />
-            </Link>
-          </div>
-        </div>
+    <div className="ad-shell" data-collapsed={collapsed}>
+      <aside className="ad-sidebar" id="admin-sections">
+        <Navigation user={user} />
       </aside>
       <div className="ad-workspace">
         <header className="ad-top">
-          <div>
-            <ShieldCheck size={16} />
+          <div className="ad-trail">
+            <MobileNavigation user={user} />
+            <button
+              type="button"
+              className="ad-collapse"
+              aria-expanded={!collapsed}
+              aria-controls="admin-sections"
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              onClick={() => setCollapsed(!collapsed)}
+            >
+              <PanelLeft size={17} />
+            </button>
             <Link to="/admin">Admin</Link>
-            <span>/</span>
+            <ChevronRight size={13} />
             <strong>{item?.title}</strong>
           </div>
-          <div>
+          <div className="ad-tools">
             <Tools />
+            {user.adminUntil && <LockTimer until={user.adminUntil} />}
             <Button
+              className="h-8 gap-1.5 rounded-lg px-3 text-[13px]"
               size="sm"
               variant="outline"
               aria-label="Lock admin panel"
@@ -138,7 +192,7 @@ function Console({ user }: { user: Account }) {
             </Button>
           </div>
         </header>
-        <main className="ad-main">
+        <main className="ad-main" key={location.key}>
           <FormError message={action.error} />
           <Routes>
             <Route index element={<Overview />} />

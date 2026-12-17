@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Mail, UserRoundPlus } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import { EmailField, Field, Submit } from '@/components/fields'
 import { useSession } from '@/lib/session'
@@ -19,7 +20,7 @@ export function EmailSignIn() {
           finish(await send('/auth/login', data)),
         )}
       >
-        <Intro title="Sign in with email" />
+        <Intro icon={Mail} title="Sign in with email" />
         <EmailField
           action={action}
           defaultValue={address}
@@ -37,7 +38,7 @@ export function EmailSignIn() {
             <Link
               to={authPath('/forgot-password')}
               state={{ address }}
-              className="inline-link text-[13px] font-[450] text-muted-foreground"
+              className="inline-link text-[13px] font-normal text-muted-foreground"
             >
               Forgot password?
             </Link>
@@ -70,7 +71,9 @@ export function SignUp() {
           finish(await send('/auth/register', data)),
         )}
       >
-        <Intro title="Create your account">One account for every Chetqn app.</Intro>
+        <Intro icon={UserRoundPlus} title="Create your account">
+          One account for every <b>@chetqn</b> app.
+        </Intro>
         <Field
           name="name"
           label="Full name"

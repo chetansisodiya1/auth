@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { AppWindow, Link2 } from 'lucide-react'
+import { Mail } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
-import { EmailIcon, GitHubIcon, GoogleIcon, Monogram, NotesIcon } from '@/components/marks'
+import { GitHubIcon, GoogleIcon } from '@/components/marks'
+import { BrandTile, ConnectedMarks } from '@/components/identity'
 import { FormError } from '@/components/fields'
 import type { Provider } from '@/lib/contracts'
 import { useSession } from '@/lib/session'
@@ -23,7 +24,6 @@ export function SignIn() {
         : error
           ? 'Sign-in was cancelled or failed. Please try again.'
           : ''
-  const AppIcon = application?.icon === 'link' ? Link2 : AppWindow
 
   function start(next: Provider) {
     setProvider(next)
@@ -35,29 +35,11 @@ export function SignIn() {
   }
   return (
     <AuthFrame entry footer={<SignUpLink />}>
-      {application ? (
-        <div className="mt-[3px] mb-[22px] flex items-center justify-center gap-[14px]">
-          <Monogram size={41} />
-          <span className="bridge-dots" />
-          {application.logo ? (
-            <img src={application.logo} alt="" className="size-10 rounded-[11px] border" />
-          ) : application.icon === 'notes' ? (
-            <NotesIcon />
-          ) : (
-            <span className="grid size-10 place-items-center rounded-[11px] bg-foreground text-background">
-              <AppIcon aria-hidden="true" size={22} />
-            </span>
-          )}
-        </div>
-      ) : (
-        <div className="mt-px mb-[17px] flex justify-center max-[480px]:mb-[15px]">
-          <Monogram size={48} />
-        </div>
-      )}
+      {application ? <ConnectedMarks application={application} /> : <BrandTile />}
       <Intro title={application ? 'Continue to ' + application.name : 'Sign in'}>
         A single sign-in for <b>@chetqn</b> apps.
       </Intro>
-      <div className="mt-[27px] grid gap-[11px] max-[481px]:[&>[data-slot=button]]:h-12">
+      <div className="providers">
         <Button
           variant="outline"
           onClick={() => start('google')}
@@ -76,7 +58,7 @@ export function SignIn() {
         </Button>
         <Button variant="outline" asChild>
           <Link to={authPath('/sign-in/email')}>
-            <EmailIcon />
+            <Mail size={20} strokeWidth={1.85} />
             Continue with email
           </Link>
         </Button>

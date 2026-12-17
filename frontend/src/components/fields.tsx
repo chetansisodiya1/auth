@@ -1,5 +1,5 @@
 import { useId, useState, type ComponentProps, type ReactNode } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
+import { CircleAlert, Eye, EyeOff } from 'lucide-react'
 import { Input } from './ui/input'
 import { InputOTP } from './ui/input-otp'
 import { Button } from './ui/button'
@@ -19,7 +19,7 @@ export function Field({ action, aside, label, name, type = 'text', ...props }: F
   const error = action.errors[name]
   return (
     <div className="field text-left">
-      <div className="mb-[7px] flex flex-wrap items-center justify-between gap-x-2 text-[14px] font-medium tracking-[-.15px]">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 text-[13px] font-medium tracking-[-.15px]">
         <label htmlFor={id}>{label}</label>
         {aside}
       </div>
@@ -111,7 +111,7 @@ export function CodeField({
 }) {
   const error = action.errors.code
   return (
-    <div className="mt-[27px]">
+    <div className="code-field">
       <InputOTP
         aria-label="6-digit verification code"
         value={value}
@@ -133,7 +133,8 @@ export function CodeField({
 
 export function FormError({ message }: { message: string }) {
   return message ? (
-    <p className="mt-4 text-left text-[13.5px] text-destructive" role="alert">
+    <p className="form-error" role="alert">
+      <CircleAlert size={16} aria-hidden="true" />
       {message}
     </p>
   ) : null

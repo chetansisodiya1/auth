@@ -17,14 +17,19 @@ export function Section({
   title,
   children,
   id,
+  aside,
 }: {
   title: string
   children: ReactNode
   id?: string
+  aside?: ReactNode
 }) {
   return (
     <section className="section" id={id} tabIndex={id ? -1 : undefined} aria-label={title}>
-      <h2>{title}</h2>
+      <div className="section-heading">
+        <h2>{title}</h2>
+        {aside}
+      </div>
       <div className="panel settings">{children}</div>
     </section>
   )
@@ -35,21 +40,23 @@ type RowProps = {
   icon: LucideIcon | (() => ReactNode)
   children: ReactNode
   status?: string
+  detail?: ReactNode
   to?: string
   action?: { label: string; onClick: () => void; danger?: boolean; disabled?: boolean }
 }
 
-export function Row({ title, icon: Icon, children, action, to, status }: RowProps) {
+export function Row({ title, icon: Icon, children, action, to, status, detail }: RowProps) {
   const content = (
     <>
       <div className={cn('setting-icon', action?.danger && 'text-destructive')}>
-        <Icon size={18} />
+        <Icon size={18} strokeWidth={1.75} />
       </div>
       <div className="min-w-0 flex-1">
         <h3>{title}</h3>
         <p>{children}</p>
       </div>
-      {status && <span className="status">{status}</span>}
+      {detail}
+      {status && <span className={cn('status', status === 'Off' && 'offline')}>{status}</span>}
       {action && (
         <Button
           type="button"

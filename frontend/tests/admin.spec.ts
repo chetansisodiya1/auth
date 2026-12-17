@@ -246,6 +246,9 @@ test('admin unlocks the panel and registers an application with a one-time secre
   await expect(page.getByRole('heading', { name: 'Register application' })).toBeVisible()
 
   await label(page, 'Application name').fill('GoLink')
+  await expect(page.getByRole('region', { name: 'Sign-in preview' })).toContainText(
+    'Continue to GoLink',
+  )
   await label(page, 'Website URL').fill('https://golink.example.com')
   await label(page, 'Callback URL').fill('https://golink.example.com/callback')
   await label(page, '6-digit verification code').fill('654321')
@@ -280,4 +283,73 @@ test('admin unlocks the panel and registers an application with a one-time secre
   await rotatedSecret.getByLabel('I have stored this secret safely.').check()
   await rotatedSecret.getByRole('button', { name: 'Done' }).click()
   expect(rotated).toMatchObject({ action: 'ROTATE', revision: 1, code: '111111' })
+})
+
+test('registration trend supports focus, zero counts and both navigation layouts', async ({
+  page,
+}) => {
+  const actor = { ...admin, adminUntil: Date.now() + 900_000 }
+  const growth = Array.from({ length: 14 }, (_, i) => ({
+    date: '2026-12-' + String(i + 1).padStart(2, '0'),
+    registrations: i === 2 ? 7 : 0,
+  }))
+  await page.route('**/api/session', (route) =>
+    route.fulfill({ json: { ...session, user: actor } }),
+  )
+  await page.route('**/api/admin/overview', (route) =>
+    route.fulfill({ json: { ...overview, growth } }),
+  )
+  await page.goto('/admin')
+  const chart = page.getByRole('group', { name: 'Daily registrations' })
+  await expect(chart.getByRole('button')).toHaveCount(14)
+  await expect(page.getByText('7 registrations', { exact: true })).toBeVisible()
+  await chart.getByRole('button').nth(2).focus()
+  await expect(page.getByText('7 on 3 Dec', { exact: true })).toBeVisible()
+  await chart.getByRole('button').first().focus()
+  await expect(page.getByText('0 on 1 Dec', { exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 1024, height: 780 })
+  await expect(page.getByRole('timer')).toHaveText(/^\d\d:\d\d$/)
+  await button(page, 'Collapse sidebar').click()
+  await expect(page.getByRole('navigation', { name: 'Administration' })).toBeHidden()
+  await link(page, 'Register application').click()
+  await expect(page.getByRole('heading', { name: 'Register application' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Administration' })).toBeHidden()
+  await button(page, 'Expand sidebar').click()
+  await expect(page.getByRole('navigation', { name: 'Administration' })).toBeVisible()
+  await page.setViewportSize({ width: 320, height: 568 })
+  await button(page, 'Open navigation').click()
+  const drawer = page.getByRole('dialog', { name: 'Admin navigation' })
+  await expect(drawer).toBeVisible()
+  await expect(drawer.getByRole('timer')).toHaveText(/^\d\d:\d\d$/)
+  await page.keyboard.press('Escape')
+  await expect(button(page, 'Open navigation')).toBeFocused()
+  await assertFit(page)
+})
+
+test('editing shows the current app and a live preview before saving', async ({ page }) => {
+  const actor = { ...admin, adminUntil: Date.now() + 900_000 }
+  await page.route('**/api/session', (route) =>
+    route.fulfill({ json: { ...session, user: actor } }),
+  )
+  await page.route('**/api/admin/applications/ca_test', (route) =>
+    route.fulfill({ json: application }),
+  )
+  await page.goto('/admin/applications/ca_test/edit')
+  const preview = page.getByRole('region', { name: 'Sign-in preview' })
+  await expect(preview).toContainText('Continue to GoLink')
+  await expect(label(page, 'Website URL')).toHaveValue(application.website)
+  await expect(label(page, 'Callback URL')).toHaveValue(application.callback)
+  await label(page, 'Application name').fill('Notes')
+  await expect(preview).toContainText('Continue to Notes')
+  const buffer = await page.screenshot({ clip: { x: 0, y: 0, width: 80, height: 80 } })
+  await label(page, 'Application logo').setInputFiles({
+    name: 'icon.png',
+    mimeType: 'image/png',
+    buffer,
+  })
+  await expect(preview.locator('img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/)
+  await button(page, 'Remove logo').click()
+  await expect(preview.locator('img')).toHaveCount(0)
+  await link(page, 'Cancel').click()
+  await expect(page.getByRole('heading', { level: 1, name: 'GoLink' })).toBeVisible()
 })

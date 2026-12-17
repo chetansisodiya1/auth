@@ -40,13 +40,13 @@ function RecoveryCodes({ codes, onClose }: { codes: string[]; onClose: () => voi
       description="Keep these codes somewhere safe. Each works once, and you won’t see this list again."
       onClose={onClose}
     >
-      <div className="mt-5 grid grid-cols-2 gap-x-2 gap-y-3 rounded-xl border bg-field px-2 py-4 text-center font-mono text-[13.5px] tracking-normal max-[370px]:text-[11px]">
+      <div className="mt-5 grid grid-cols-2 gap-x-2 gap-y-3.5 rounded-xl border bg-[var(--subtle)] px-2 py-4 text-center font-mono text-[12.5px] tracking-normal max-[370px]:text-[11px]">
         {codes.map((code) => (
           <span key={code}>{code}</span>
         ))}
       </div>
       <FormError message={error} />
-      <div className="mt-4 flex flex-wrap justify-center gap-2">
+      <div className="mt-4 grid grid-cols-2 gap-2 max-[350px]:[&_button]:px-1 max-[350px]:[&_button]:text-xs">
         <Button size="sm" variant="outline" onClick={copy}>
           {copied ? <Check size={14} /> : <Copy size={14} />}
           {copied ? 'Copied' : 'Copy codes'}
@@ -92,7 +92,7 @@ export function AuthenticatorDialog({ mode, onClose }: Props) {
             })}
           >
             <QRCodeSVG
-              className="mx-auto mt-4 rounded-lg"
+              className="mx-auto mt-5 rounded-[14px] border border-[#e6e6ea]"
               size={168}
               value={setup.uri}
               marginSize={4}

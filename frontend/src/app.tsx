@@ -1,7 +1,19 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import {
+  lazy,
+  startTransition,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
-import { MotionConfig, LazyMotion, domAnimation, m, useReducedMotion } from 'motion/react'
 import { LoaderCircle, CloudOff } from 'lucide-react'
+import AccountPage from './account/account'
+import { EmailSignIn, SignUp } from './auth/credentials'
+import { ForgotPassword, ResetPassword } from './auth/password'
+import { TwoStep, VerifyEmail } from './auth/verify'
 import { SignIn } from './auth/sign-in'
 import { AuthFrame, Intro } from './auth/layout'
 import { Button } from './components/ui/button'
@@ -11,23 +23,6 @@ import { flowPath, getSession } from './lib/api'
 import { SessionContext } from './lib/session'
 import type { Session } from './lib/contracts'
 
-const SignUp = lazy(() =>
-  import('./auth/credentials').then((module) => ({ default: module.SignUp })),
-)
-const EmailSignIn = lazy(() =>
-  import('./auth/credentials').then((module) => ({ default: module.EmailSignIn })),
-)
-const ForgotPassword = lazy(() =>
-  import('./auth/password').then((module) => ({ default: module.ForgotPassword })),
-)
-const ResetPassword = lazy(() =>
-  import('./auth/password').then((module) => ({ default: module.ResetPassword })),
-)
-const VerifyEmail = lazy(() =>
-  import('./auth/verify').then((module) => ({ default: module.VerifyEmail })),
-)
-const TwoStep = lazy(() => import('./auth/verify').then((module) => ({ default: module.TwoStep })))
-const AccountPage = lazy(() => import('./account/account'))
 const AdminPage = lazy(() => import('./admin/admin'))
 
 const titles: Record<string, string> = {
@@ -62,7 +57,6 @@ function Loading() {
 
 function Pages({ session }: { session: Session }) {
   const location = useLocation()
-  const reduced = useReducedMotion()
   const signedIn = Boolean(session.user)
   const page = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -72,57 +66,52 @@ function Pages({ session }: { session: Session }) {
         ? 'Continue to ' + app.name
         : titles[location.pathname] ||
           (location.pathname.startsWith('/admin/') ? 'Administration' : 'Sign in')
-    const section = location.hash === '#sessions' ? document.getElementById('sessions') : null
+  }, [location.pathname, session.application])
+
+  useLayoutEffect(() => {
+    const section = ['#sessions', '#connections', '#methods'].includes(location.hash)
+      ? document.getElementById(location.hash.slice(1))
+      : null
     if (section) {
-      section.scrollIntoView({ block: 'center', behavior: reduced ? 'instant' : 'smooth' })
+      section.scrollIntoView({ block: 'center', behavior: 'instant' })
       section.focus({ preventScroll: true })
     } else {
       window.scrollTo(0, 0)
       page.current?.focus({ preventScroll: true })
     }
-  }, [location, reduced, session.application])
+  }, [location, signedIn])
   return (
     <>
       {!signedIn && (
-        <div className="absolute top-[max(12px,env(safe-area-inset-top))] right-[max(14px,env(safe-area-inset-right))] z-10 sm:top-5 sm:right-6">
+        <div className="guest-tools">
           <Tools />
         </div>
       )}
-      <m.div
-        key={location.key + (session.user?.email ?? '')}
-        ref={page}
-        tabIndex={-1}
-        className="outline-none"
-        initial={reduced ? false : { opacity: 0, y: 5 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.19, ease: 'easeOut' }}
-      >
-        <Suspense fallback={<Loading />}>
-          <Routes>
-            {session.user ? (
-              <>
-                <Route path="/dashboard" element={<AccountPage user={session.user} />} />
-                <Route path="/security" element={<AccountPage user={session.user} security />} />
-                <Route path="/admin/*" element={<AdminPage user={session.user} />} />
-                <Route path="*" element={<Navigate to="/dashboard" replace />} />
-              </>
-            ) : (
-              <>
-                <Route path="/" element={<SignIn />} />
-                <Route path="/sign-in" element={<SignIn />} />
-                <Route path="/sign-in/notes" element={<SignIn />} />
-                <Route path="/sign-in/email" element={<EmailSignIn />} />
-                <Route path="/sign-up" element={<SignUp />} />
-                <Route path="/verify-email" element={<VerifyEmail />} />
-                <Route path="/forgot-password" element={<ForgotPassword />} />
-                <Route path="/reset-password" element={<ResetPassword />} />
-                <Route path="/two-step-verification" element={<TwoStep />} />
-                <Route path="*" element={<Navigate to="/sign-in" replace />} />
-              </>
-            )}
-          </Routes>
-        </Suspense>
-      </m.div>
+      <div ref={page} tabIndex={-1} className="outline-none">
+        <Routes key={session.user?.email ?? location.key}>
+          {session.user ? (
+            <>
+              <Route path="/dashboard" element={<AccountPage user={session.user} />} />
+              <Route path="/security" element={<AccountPage user={session.user} security />} />
+              <Route path="/admin/*" element={<AdminPage user={session.user} />} />
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            </>
+          ) : (
+            <>
+              <Route path="/" element={<SignIn />} />
+              <Route path="/sign-in" element={<SignIn />} />
+              <Route path="/sign-in/notes" element={<SignIn />} />
+              <Route path="/sign-in/email" element={<EmailSignIn />} />
+              <Route path="/sign-up" element={<SignUp />} />
+              <Route path="/verify-email" element={<VerifyEmail />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
+              <Route path="/two-step-verification" element={<TwoStep />} />
+              <Route path="*" element={<Navigate to="/sign-in" replace />} />
+            </>
+          )}
+        </Routes>
+      </div>
     </>
   )
 }
@@ -174,7 +163,7 @@ export default function App() {
   if (error)
     return (
       <AuthFrame centered footer={null}>
-        <Intro centered icon={CloudOff} title="Can’t connect">
+        <Intro icon={CloudOff} title="Can’t connect">
           {error}
         </Intro>
         <Button
@@ -195,18 +184,18 @@ export default function App() {
         session,
         update: (next) => {
           pending.current = null
-          setSession(next)
+          // Change route sets in the same render as the sign-in or sign-out navigation.
+          if (Boolean(next.user) !== Boolean(session.user)) startTransition(() => setSession(next))
+          else setSession(next)
         },
         refresh,
         notify: setNotice,
       }}
     >
-      <MotionConfig reducedMotion="user">
-        <LazyMotion features={domAnimation}>
-          <Pages session={session} />
-          {notice && <Notice key={notice} message={notice} onDismiss={dismiss} />}
-        </LazyMotion>
-      </MotionConfig>
+      <Suspense fallback={<Loading />}>
+        <Pages session={session} />
+      </Suspense>
+      {notice && <Notice key={notice} message={notice} onDismiss={dismiss} />}
     </SessionContext.Provider>
   )
 }

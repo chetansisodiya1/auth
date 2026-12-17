@@ -13,6 +13,43 @@ async function checkAccessibility(page: Page, screen: string) {
   expect.soft(issues, screen).toEqual([])
 }
 
+test('changing sign-in steps keeps the card visible without an intermediate loader', async ({
+  page,
+}) => {
+  await page.goto('/sign-in')
+  const emailLink = link(page, 'Continue with email')
+  await expect(emailLink).toBeVisible()
+  await expect(emailLink).toHaveCSS('font-family', /Geist Mono/)
+  const stopSampling = await page.evaluateHandle(() => {
+    const flashes = new Set<string>()
+    function sample() {
+      let element = document.querySelector<HTMLElement>('.auth-card')
+      if (!element?.offsetHeight) flashes.add(location.pathname + ' missing card')
+      while (element) {
+        if (Number(getComputedStyle(element).opacity) < 1)
+          flashes.add(location.pathname + ' faded page')
+        element = element.parentElement
+      }
+      frame = requestAnimationFrame(sample)
+    }
+    let frame = requestAnimationFrame(sample)
+    return () => {
+      cancelAnimationFrame(frame)
+      return [...flashes]
+    }
+  })
+
+  await emailLink.click()
+  await expect(label(page, 'Email address')).toHaveCSS('font-family', /Geist Mono/)
+  await link(page, 'Forgot password?').click()
+  await link(page, 'Back to sign in').click()
+  await link(page, 'Create an account').click()
+  await link(page, 'Sign in').click()
+  await emailLink.click()
+  await expect(button(page, 'Sign in')).toBeVisible()
+  expect(await stopSampling.evaluate((stop) => stop())).toEqual([])
+})
+
 test('all ten screens fit a narrow viewport and meet automated accessibility checks', async ({
   page,
 }) => {
@@ -22,6 +59,12 @@ test('all ten screens fit a narrow viewport and meet automated accessibility che
   const check = async (heading: string, title = heading) => {
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeAttached()
     await expect(page).toHaveTitle(title)
+    if (title !== 'Overview' && title !== 'Security') {
+      const card = page.locator('.auth-card')
+      await expect(card.getByRole('heading', { name: heading, exact: true })).toBeVisible()
+      await expect(card.locator('.brand-tile')).toBeVisible()
+      expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+    }
     await assertFit(page)
     await checkAccessibility(page, heading)
   }
@@ -29,6 +72,7 @@ test('all ten screens fit a narrow viewport and meet automated accessibility che
   await check('Sign in')
   await page.goto('/sign-in/notes')
   await check('Continue to Notes')
+  await expect(page.locator('.auth-card .connected-marks .application-mark')).toBeVisible()
   await link(page, 'Continue with email').click()
   await check('Sign in with email')
   await link(page, 'Forgot password?').click()
@@ -47,6 +91,8 @@ test('all ten screens fit a narrow viewport and meet automated accessibility che
   await page.goto('/')
   await button(page, 'Continue with Google').click()
   await check('Two-step verification')
+  await expect(page.locator('.auth-card .otp-digit')).toHaveCount(6)
+  await expect(page.locator('.auth-card .otp-divider')).toBeVisible()
   await page.getByRole('button', { name: /Use demo code/ }).click()
   await button(page, 'Verify and sign in').click()
   await check('Demo User', 'Overview')
@@ -89,8 +135,10 @@ test('keyboard navigation, OTP paste, accessible dialogs and focus return', asyn
 
 test('no raw credential storage, desktop and mobile actions stay reachable', async ({ page }) => {
   await demoLogin(page)
+  const header = await page.getByRole('navigation', { name: 'Account' }).elementHandle()
   await link(page, 'Security').click()
   await expect(page.getByRole('region', { name: 'Sessions' })).toBeVisible()
+  expect(await header.evaluate((el) => el.isConnected)).toBe(true)
   for (const width of [320, 360, 393, 480, 481, 640, 660, 661, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 620 })
     await assertFit(page)

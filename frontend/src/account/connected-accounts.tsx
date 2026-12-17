@@ -71,7 +71,7 @@ export function ConnectedAccounts({ user }: { user: Account }) {
 
   return (
     <>
-      <Section title="Connected accounts">
+      <Section title="Connected accounts" id="connections">
         {user.providers.map(({ id, linked }) => {
           const { name, icon } = providers[id]
           return (

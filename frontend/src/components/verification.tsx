@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react'
 import { z } from 'zod'
+import { KeyRound, Smartphone } from 'lucide-react'
 import type { Action } from '@/lib/use-action'
 import type { Verification } from '@/lib/contracts'
 import { recoveryCode, verificationCode } from '@/lib/validation'
@@ -8,16 +9,14 @@ import { CodeField, Field, Submit } from './fields'
 export function DemoFill({ code, onFill }: { code?: string; onFill: (code: string) => void }) {
   if (!code) return null
   return (
-    <div className="relative">
-      <div className="absolute inset-x-0 top-[90px] max-[480px]:top-[82px] flex justify-center">
-        <button
-          className="inline-link text-[13px] text-muted-foreground"
-          type="button"
-          onClick={() => onFill(code)}
-        >
-          Use demo code <span className="font-medium tracking-[.4px] text-foreground">{code}</span>
-        </button>
-      </div>
+    <div className="mt-4 flex justify-center">
+      <button
+        className="inline-link text-[13px] text-muted-foreground"
+        type="button"
+        onClick={() => onFill(code)}
+      >
+        Use demo code <span className="font-medium tracking-[.4px] text-foreground">{code}</span>
+      </button>
     </div>
   )
 }
@@ -69,10 +68,10 @@ export function VerificationForm({
       <Submit action={action} destructive={destructive}>
         {label}
       </Submit>
-      <div className="mt-5 max-[481px]:mt-[22px] flex justify-center text-[13.5px] font-[450] tracking-[-.12px]">
+      <div className="mt-5 max-[481px]:mt-[22px] flex justify-center text-[13.5px] font-medium tracking-[-.12px]">
         <button
           type="button"
-          className="inline-link"
+          className="inline-link inline-flex items-center gap-2"
           disabled={action.pending}
           onClick={() => {
             action.clear()
@@ -80,6 +79,7 @@ export function VerificationForm({
             setRecovery(!recovery)
           }}
         >
+          {recovery ? <Smartphone size={16} /> : <KeyRound size={16} />}
           {recovery ? 'Use an authenticator code' : 'Use a recovery code'}
         </button>
       </div>

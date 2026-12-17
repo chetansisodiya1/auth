@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react'
+import { ViewTransition, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ArrowLeft, type LucideIcon } from 'lucide-react'
-import { Monogram } from '@/components/marks'
+import { BrandTile, ConnectedMarks } from '@/components/identity'
 import { useSession } from '@/lib/session'
 import { cn } from '@/lib/utils'
 
@@ -43,17 +43,12 @@ type FrameProps = {
 export function AuthFrame({ children, footer = <BackLink />, entry, centered }: FrameProps) {
   return (
     <main className="auth-layout">
-      <div className="w-full max-w-[416px]">
-        {!entry && (
-          <div className="mb-[25px] flex justify-center max-[480px]:mb-[22px]">
-            <Monogram />
-          </div>
-        )}
-        <div className={cn('panel', entry && 'entry', (entry || centered) && 'text-center')}>
+      <ViewTransition name="auth-card" enter="none" exit="none" update="none">
+        <div className={cn('auth-card', entry && 'entry', (entry || centered) && 'text-center')}>
           {children}
+          {footer && <div className="auth-footer">{footer}</div>}
         </div>
-        {footer && <div className="sub">{footer}</div>}
-      </div>
+      </ViewTransition>
     </main>
   )
 }
@@ -61,27 +56,27 @@ export function AuthFrame({ children, footer = <BackLink />, entry, centered }: 
 export function Intro({
   title,
   children,
-  icon: Icon,
-  centered,
+  icon,
+  application,
 }: {
   title: string
   children?: ReactNode
   icon?: LucideIcon
-  centered?: boolean
+  application?: ReturnType<typeof useSession>['application']
 }) {
   return (
-    <div className={cn('intro', centered && 'verify')}>
-      {Icon && (
-        <div
-          className={cn(
-            'mb-[22px] grid size-11 place-items-center rounded-[13px] border border-input bg-secondary shadow-[inset_0_1px_var(--edge)]',
-            centered && 'mx-auto mb-[21px]',
-          )}
-        >
-          <Icon size={22} />
-        </div>
+    <div className="intro">
+      {application ? (
+        <ConnectedMarks application={application} />
+      ) : (
+        icon && <BrandTile icon={icon} />
       )}
       <h1>{title}</h1>
+      {application && (
+        <p>
+          Continue to <b>{application.name}</b>
+        </p>
+      )}
       {children && <p>{children}</p>}
     </div>
   )

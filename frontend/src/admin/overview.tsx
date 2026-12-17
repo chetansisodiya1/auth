@@ -3,19 +3,22 @@ import { Link } from 'react-router'
 import {
   Activity as ActivityIcon,
   ArrowRight,
+  Ban,
   Blocks,
-  ChevronRight,
   CircleCheck,
   CircleX,
   History,
   Monitor,
   Plus,
   ShieldCheck,
+  Smartphone,
   UserRoundPlus,
   Users,
   type LucideIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { GoogleIcon, GitHubIcon } from '@/components/marks'
+import { Growth } from './growth'
 import { Badge, CopyValue, Empty, PageTitle, Pager, Resource, When } from './common'
 import type { Activity, OverviewData, Page } from './types'
 
@@ -73,21 +76,18 @@ function Events({ items }: { items: Activity[] }) {
             <span className={'ad-event-icon ' + (failed ? 'bad' : '')}>
               <Icon size={16} />
             </span>
-            <div>
-              <strong>{labels[event.type] || 'Account activity'}</strong>
-              <p>
-                {event.actor || 'Unidentified user'}
-                {event.method && ' · ' + event.method}
-                {event.target && <span> → {event.target}</span>}
-                {event.clientId && (
-                  <span>
-                    {' '}
-                    · <Link to={'/admin/applications/' + event.clientId}>{event.clientId}</Link>
-                  </span>
-                )}
-              </p>
-            </div>
-            <When value={event.at} />
+            <strong>{labels[event.type] || 'Account activity'}</strong>
+            <span className="ad-actor">{event.actor || 'Unidentified user'}</span>
+            <span className="ad-event-detail">
+              {[event.method, event.target].filter(Boolean).join(' · ')}
+              {event.clientId && (
+                <>
+                  {(event.method || event.target) && ' · '}
+                  <Link to={'/admin/applications/' + event.clientId}>{event.clientId}</Link>
+                </>
+              )}
+            </span>
+            <When value={event.at} compact />
           </li>
         )
       })}
@@ -111,93 +111,36 @@ function Metric({
       <div>
         <Icon size={16} />
         <span>{label}</span>
-        {to && <ChevronRight size={14} />}
       </div>
       <strong>{value.toLocaleString()}</strong>
     </>
   )
   return to ? (
-    <Link to={to} className="ad-card ad-metric">
+    <Link to={to} className="ad-metric">
       {inner}
     </Link>
   ) : (
-    <div className="ad-card ad-metric">{inner}</div>
-  )
-}
-
-function Growth({ days }: { days: OverviewData['growth'] }) {
-  const [selected, setSelected] = useState<number>()
-  const max = Math.max(1, ...days.map((d) => d.registrations))
-  const total = days.reduce((sum, d) => sum + d.registrations, 0)
-  const date = (s: string) =>
-    new Date(s + 'T00:00:00Z').toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-      timeZone: 'UTC',
-    })
-  return (
-    <section className="ad-card ad-growth">
-      <div className="ad-card-title">
-        <h2>New users</h2>
-        <span>Last 14 days · UTC</span>
-      </div>
-      <div className="ad-chart-summary" aria-live="polite">
-        {selected === undefined ? (
-          <>
-            <strong>{total}</strong> registrations
-          </>
-        ) : (
-          <>
-            <strong>{days[selected].registrations}</strong> on {date(days[selected].date)}
-          </>
-        )}
-      </div>
-      <div className="ad-chart" role="group" aria-label="Daily registrations">
-        {days.map((d, i) => (
-          <button
-            key={d.date}
-            type="button"
-            aria-label={date(d.date) + ', ' + d.registrations + ' registrations'}
-            aria-pressed={selected === i}
-            onMouseEnter={() => setSelected(i)}
-            onMouseLeave={() => setSelected(undefined)}
-            onFocus={() => setSelected(i)}
-            onBlur={() => setSelected(undefined)}
-            onClick={() => setSelected(i)}
-          >
-            <span
-              style={{ height: d.registrations ? (d.registrations / max) * 100 + '%' : '2px' }}
-              className={d.registrations ? '' : 'zero'}
-            />
-          </button>
-        ))}
-      </div>
-      {days.length > 0 && (
-        <div className="ad-axis">
-          <span>{date(days[0].date)}</span>
-          <span>{date(days[Math.floor(days.length / 2)].date)}</span>
-          <span>Today</span>
-        </div>
-      )}
-    </section>
+    <div className="ad-metric">{inner}</div>
   )
 }
 
 export function Overview() {
   return (
     <>
-      <PageTitle title="Overview" description="Account and sign-in activity across Chetqn Auth.">
+      <PageTitle title="Overview">
         <Button asChild size="sm">
-          <Link to="/admin/applications/new">
+          <Link to="/admin/applications/new" aria-label="Register application">
             <Plus size={15} />
-            Register application
+            <span>
+              Register<span className="ad-wide"> application</span>
+            </span>
           </Link>
         </Button>
       </PageTitle>
       <Resource<OverviewData> path="overview">
         {({ counts: c, growth, recent }) => (
           <>
-            <div className="ad-metrics">
+            <div className="ad-card ad-metrics">
               <Metric icon={Users} label="Total users" value={c.users} to="/admin/users" />
               <Metric icon={UserRoundPlus} label="New today" value={c.today} />
               <Metric
@@ -213,7 +156,7 @@ export function Overview() {
                 to="/admin/applications"
               />
             </div>
-            <div className="ad-grid">
+            <div className="ad-grid ad-overview">
               <Growth days={growth} />
               <section className="ad-card">
                 <div className="ad-card-title">
@@ -222,19 +165,27 @@ export function Overview() {
                 </div>
                 <dl className="ad-facts">
                   <div>
-                    <dt>Google linked</dt>
+                    <dt>
+                      <GoogleIcon /> Google linked
+                    </dt>
                     <dd>{c.google}</dd>
                   </div>
                   <div>
-                    <dt>GitHub linked</dt>
+                    <dt>
+                      <GitHubIcon /> GitHub linked
+                    </dt>
                     <dd>{c.github}</dd>
                   </div>
                   <div>
-                    <dt>Two-step enabled</dt>
+                    <dt>
+                      <Smartphone size={16} /> Two-step enabled
+                    </dt>
                     <dd>{c.twoFactor}</dd>
                   </div>
                   <div>
-                    <dt>Blocked users</dt>
+                    <dt>
+                      <Ban size={16} /> Blocked users
+                    </dt>
                     <dd>{c.blocked}</dd>
                   </div>
                 </dl>
@@ -307,9 +258,6 @@ export function SettingsPage() {
           <div className="ad-grid">
             <section className="ad-card">
               <h2>OpenID Connect</h2>
-              <p className="ad-sub">
-                Use discovery to configure trusted applications on the server.
-              </p>
               <CopyValue label="Issuer" value={data.issuer} />
               <CopyValue
                 label="Discovery URL"
@@ -322,7 +270,9 @@ export function SettingsPage() {
               <p className="ad-sub">Credentials are managed privately on the server.</p>
               <dl className="ad-facts">
                 <div>
-                  <dt>Google</dt>
+                  <dt>
+                    <GoogleIcon /> Google
+                  </dt>
                   <dd>
                     <Badge tone={data.google ? 'good' : 'neutral'}>
                       {data.google ? 'Configured' : 'Off'}
@@ -330,7 +280,9 @@ export function SettingsPage() {
                   </dd>
                 </div>
                 <div>
-                  <dt>GitHub</dt>
+                  <dt>
+                    <GitHubIcon /> GitHub
+                  </dt>
                   <dd>
                     <Badge tone={data.github ? 'good' : 'neutral'}>
                       {data.github ? 'Configured' : 'Off'}

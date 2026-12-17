@@ -166,8 +166,11 @@ test('connected accounts require explicit confirmation and allow cancelling a ve
     return route.fulfill({ json: snapshot() })
   })
 
-  await page.goto('/security')
+  await page.goto('/dashboard')
+  await page.getByRole('link', { name: /Connected accounts/ }).click()
+  await expect(page).toHaveURL(/security#connections$/)
   const connected = page.getByRole('region', { name: 'Connected accounts' })
+  await expect(connected).toBeFocused()
   await expect(connected.getByText('Linked', { exact: true })).toHaveCount(1)
   await expect(button(page, 'Link Google')).toHaveCount(0)
   for (const choice of ['Cancel', 'Confirm link']) {

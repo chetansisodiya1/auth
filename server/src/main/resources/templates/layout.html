@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>{{subject}}</title>
+  <style>
+    @media only screen and (max-width:520px) {
+      .outer { padding:20px 10px !important }
+      .body { padding:26px 20px !important }
+      .heading { font-size:24px !important; line-height:30px !important }
+      .digits { font-size:32px !important; letter-spacing:6px !important; padding-left:6px !important }
+    }
+    @media (prefers-color-scheme:dark) {
+      .canvas { background:#101114 !important }
+      .card { background:#1a1b20 !important; border-color:#33363e !important }
+      .ink { color:#f7f7f9 !important }
+      .secondary { color:#bfc1ca !important }
+      .rule { border-color:#393b44 !important }
+      .code-panel { background:#242932 !important; border-color:#393f4a !important }
+      .accent { color:#9adaca !important }
+      .cta { background:#f7f7f9 !important; color:#171719 !important }
+    }
+  </style>
+</head>
+<body class="canvas" style="margin:0;padding:0;background:#f5f6f8;-webkit-text-size-adjust:100%">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">{{preview}}</div>
+  <table role="presentation" class="canvas" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background:#f5f6f8">
+    <tr>
+      <td class="outer" align="center" style="padding:40px 16px">
+        <!--[if mso]><table role="presentation" width="528" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+        <table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:528px;background:#ffffff;border:1px solid #e1e3e8;border-radius:20px;border-spacing:0">
+          <tr>
+            <td class="body" align="left" style="padding:36px 38px 32px;font-family:'Helvetica Neue',Arial,sans-serif">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0">
+                <tr>
+                  <td width="48" valign="middle"><img src="cid:ca-mark" width="36" height="36" alt="" style="display:block;border:0"></td>
+                  <td class="ink" valign="middle" style="color:#171719;font:700 18px/24px 'Helvetica Neue',Arial,sans-serif;letter-spacing:-0.5px">Chetqn Auth</td>
+                </tr>
+              </table>
+              {{content}}
+            </td>
+          </tr>
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+        <p class="secondary" style="margin:18px 0 0;font:13px/20px 'Helvetica Neue',Arial,sans-serif;color:#646976">A single sign-in for @chetqn apps.</p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

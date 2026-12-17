@@ -1,0 +1,9 @@
+{
+  "name": "chetqn-oidc-examples",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": { "start": "node apps.mjs" },
+  "dependencies": { "jose": "6.3.1" }
+}

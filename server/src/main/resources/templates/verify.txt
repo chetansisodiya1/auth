@@ -1,0 +1,9 @@
+Verify your email · Chetqn Auth
+
+Enter this code on the sign-up page to finish creating your account.
+
+{{value}}
+
+The code expires in {{lifetime}} and works once. If you requested another code, use the most recent one.
+
+Never share this code. If you didn't start signing up, you can ignore this email.

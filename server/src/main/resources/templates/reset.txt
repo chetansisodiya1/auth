@@ -1,0 +1,8 @@
+Reset your Chetqn Auth password
+
+Open this link to choose a new password.
+
+{{value}}
+
+This link expires in {{lifetime}} and works once. Keep it private.
+If you didn't request a reset, you can ignore this email. Your password hasn't changed.

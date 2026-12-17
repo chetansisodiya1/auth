@@ -1,0 +1,57 @@
+# Local tools and editor settings
+.DS_Store
+.idea/
+*.iml
+.vscode/
+*.swp
+*~
+
+# Private runtime configuration, including copies outside .local
+.local/
+.envrc
+.env
+.env.*
+*.env
+*.env.*
+!.env.example
+.npmrc
+secrets/
+production.properties
+database-password
+mysql-root-password
+credentials*.json
+client_secret*.json
+service-account*.json
+
+# Signing keys and keystores
+*.pem
+*.p12
+*.pfx
+*.key
+*.jks
+*.keystore
+*.pkcs8
+id_rsa
+id_ed25519
+
+# Backups and local data. Keep the schema migrations and reviewed SQL scripts.
+backups/
+*.bak
+*.dump
+*.gpg
+*.db
+*.sqlite*
+*.sql.*
+*.sql
+!server/src/main/resources/db/migration/**/*.sql
+!scripts/mysql-grants.sql
+!scripts/view-local.sql
+
+# Generated files
+*.log
+*.jar
+server/target/
+node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/

@@ -1,74 +1,105 @@
 # Chetqn Auth frontend
 
-A responsive sign-in and account interface for @chetqn apps. The ten V3 views use React, TypeScript, Vite, Tailwind CSS, local shadcn/ui components, Lucide and Motion.
+This folder contains the sign-in pages, account settings and admin panel. The UI uses React 19, TypeScript, Vite, Tailwind CSS and shadcn/ui components.
+
+Choose a starting point.
+
+| Goal | Start here | Where accounts live |
+| --- | --- | --- |
+| Use email, a configured provider or the admin panel | [Full app](#run-with-the-backend) | MySQL |
+| Work on the layout or try a form | [UI demo](#run-the-standalone-ui-demo) | Vite process memory |
+| Look up routes, fields and errors | [API reference](API.md) | See the session contract |
 
 ## Run with the backend
 
-From `My-Oauth/`, run `./scripts/dev.sh` to launch the real Spring Boot API, MySQL, Mailpit and Vite. Open [Chetqn Auth](http://localhost:5173). The default [Mailpit inbox](http://127.0.0.1:8025) receives verification and password reset messages unless Gmail is configured. [Optional sample apps](../docs/LOCAL.md#optional-sample-apps) need manual registration and a separate start. The [local guide](../docs/LOCAL.md) covers prerequisites and provider configuration.
-
-## Run the standalone UI demo
-
-Use Node.js 24 or 26 and npm. Run these commands from `My-Oauth/frontend` with `AUTH_API_TARGET` unset.
+Start Docker. From the **project root**, run the launcher.
 
 ```sh
-npm ci
-npm run dev
+./scripts/dev.sh
 ```
 
-Open the local URL printed by Vite. The theme follows the device until you choose light or dark with the top-right toggle. Your choice is saved locally.
+Open [Sign in](http://localhost:5173/sign-in). The launcher sets the API address for Vite. Email goes to [Mailpit](http://127.0.0.1:8025) unless you set up Gmail. The [local guide](../docs/LOCAL.md) covers system requirements, provider setup and admin access.
 
-### Try the local demo
+### Connect Spring Boot manually
 
-- Click **Continue with Google** or **Continue with GitHub** to use the sample account. Select **Use demo code** and then **Verify and sign in**.
-- For email login, open **Demo** and select **Use demo account**. The demo uses `demo@example.com`, password `Chetqn-demo-2026` and authenticator code `084123`. These are public test values for the in-memory demo only. Never reuse them for a real account.
-- Select **Create an account** to try registration with a disposable address and test password. The verification code appears below the form. Use **Forgot password?** for a local reset link.
-- In **Security**, a new account can enroll an authenticator using the QR code or setup key. Use a compatible authenticator app and save the eight recovery codes. Each code works once.
-- Open `/sign-in/notes` to try the connected-app layout. A successful demo sign-in returns to the dashboard.
-
-Use test data only. The local Vite server simulates providers and email delivery. It keeps accounts in memory, shares them across local browser sessions and clears them when the server restarts. A browser refresh preserves the current session. The demo listens for API requests from the loopback interface only.
-
-## Screens
-
-| URL                       | View                                                   |
-| ------------------------- | ------------------------------------------------------ |
-| `/` or `/sign-in`         | Provider selection                                     |
-| `/sign-in/notes`          | Connected app entry in the local demo                  |
-| `/sign-in/email`          | Email and password                                     |
-| `/sign-up`                | Create account                                         |
-| `/verify-email`           | Verify a pending registration                          |
-| `/forgot-password`        | Request a reset link                                   |
-| `/reset-password?token=…` | Choose a new password with a reset link                |
-| `/two-step-verification`  | Complete a pending authenticator or recovery challenge |
-| `/dashboard`              | Account overview, profile editing and last sign-in     |
-| `/security`               | Password, authenticator, recovery codes and sessions   |
-
-The real backend also exposes `/admin` to accounts with the `ADMIN` role. An unlocked panel includes Users, Applications, Active sessions, Activity and Settings. See [admin setup](../docs/LOCAL.md#admin-panel-and-applications).
-
-The dashboard and security routes require a session. Verification screens require a pending challenge. Start the corresponding flow to open those screens.
-
-## Connect Spring Boot
-
-The [Spring Boot service](../server/) implements the [HTTP contract](./API.md). The root launcher sets the proxy automatically. For a separately running backend, set the following in `frontend/.env.local` and restart Vite.
+If you already run Spring Boot on `127.0.0.1:8080`, set the following in `frontend/.env.local` and restart Vite.
 
 ```dotenv
 AUTH_API_TARGET=http://127.0.0.1:8080
 ```
 
-Vite proxies `/api`, `/oauth2`, `/login/oauth2`, `/.well-known` and `/userinfo` to that server. Configure provider callback URLs for the origin used by the browser. Keep provider secrets in Spring Boot.
+Use `http://localhost:5173` in the browser. Vite forwards `/api`, `/oauth2`, `/login/oauth2`, `/.well-known` and `/userinfo` to Spring Boot. Google and GitHub callbacks must use the browser address. Keep passwords, provider keys and app secrets out of the frontend.
+
+## Run the standalone UI demo
+
+Use Node.js 24 or 26 with npm. Stop the full app first if it uses port `5173`. Run these commands **inside this folder**. The empty value overrides any API address set for local development.
+
+```sh
+npm ci
+AUTH_API_TARGET= npm run dev
+```
+
+Open the URL Vite prints. The **Demo** button at the top of the page tells you that you are using test data.
+
+- **Social sign-in.** Select Google or GitHub, then **Use demo code → Verify and sign in**. The demo simulates the provider.
+- **Email sign-in.** Select **Demo → Use demo account**. Vite fills in the test account details. Select **Sign in**, then **Use demo code → Verify and sign in**.
+- **New account.** Choose **Create an account**. Enter test data and use the code shown under the form. **Forgot password?** gives you a local reset link.
+- **Connected app layout.** Open `/sign-in/notes`. This preview shows how an app name looks during sign-in. Success takes you back to the demo dashboard.
+
+Use made-up data. The demo sends no email. A page refresh keeps the session. Restarting Vite clears the accounts. For provider linking, real app redirects or admin access, run the full app.
+
+## Pages
+
+| Address | What the user can do |
+| --- | --- |
+| `/` or `/sign-in` | Choose a sign-in method. |
+| `/sign-in/email` | Enter an email and password. |
+| `/sign-up` and `/verify-email` | Create an account and confirm the email code. |
+| `/forgot-password` and `/reset-password?token=…` | Request a reset link and use it to choose a password. |
+| `/two-step-verification` | Finish a pending login with an authenticator or recovery code. |
+| `/dashboard` | Edit the name or photo and see the current sign-in. |
+| `/security` | Manage passwords, connected accounts, two-step verification and sessions. |
+| `/admin` | Unlock the admin panel and view the overview. |
+| `/admin/users` and `/admin/users/:id` | Find an account and manage its access. |
+| `/admin/applications` and `/admin/applications/new` | Review or register an app. |
+| `/admin/applications/:id` and `/admin/applications/:id/edit` | Inspect or update one app. |
+| `/admin/sessions`, `/admin/activity` and `/admin/settings` | Review sessions, events and service settings. |
+
+Verification pages need a pending request. Account pages need a signed-in user. Admin pages need the `ADMIN` role and an unlocked session. See [admin setup](../docs/LOCAL.md#admin-panel-and-applications).
+
+## Find the code
+
+| To change | Open |
+| --- | --- |
+| Routes, tab titles and session startup | [src/app.tsx](src/app.tsx) |
+| Sign-in, registration, verification and reset forms | [src/auth/](src/auth/) |
+| Profile, photos, connected accounts and authenticator | [src/account/](src/account/) |
+| Admin pages and their data types | [src/admin/](src/admin/) |
+| Shared controls and icons | [src/components/](src/components/) |
+| Requests, response types and form rules | [API client](src/lib/api.ts), [contracts](src/lib/contracts.ts) and [validation](src/lib/validation.ts) |
+| Session changes and redirects | [src/lib/session.ts](src/lib/session.ts) |
+| Demo data and Vite routing | [demo/](demo/) and [vite.config.ts](vite.config.ts) |
 
 ## Build and check
 
-```sh
-npm run build
-npm run preview
-```
-
-The production assets are written to `dist/`. Vite preview serves the local demo unless `AUTH_API_TARGET` is set. The deployed static files need a same-origin API. Route backend paths to Spring Boot before applying the SPA fallback to `index.html`. Serve over HTTPS.
+Run the following commands from `frontend/`. Install the browser binaries once per Playwright version.
 
 ```sh
+npm ci
 npx playwright install chromium --only-shell
 npx playwright install webkit
 npm run check
 ```
 
-The check runs ESLint, Vitest, TypeScript, a production build and Playwright against a separate preview process on port 5197. The browser suite covers Chromium desktop and emulated iPhone WebKit, plus narrow viewports, keyboard interaction, automated accessibility checks, the admin application flow and mocked API responses. Use `npm test` for unit tests or `npm run test:e2e` for the production browser suite. Run `npm run test:live` from this folder while `./scripts/dev.sh` is active to exercise the local backend, database, inbox and both sample apps in Chromium and mobile WebKit. Live tests create accounts. Use a disposable local database, disable Gmail, then register and start the sample apps as described in [Local development](../docs/LOCAL.md#optional-sample-apps).
+| Command | What it checks |
+| --- | --- |
+| `npm run lint` | Code quality with ESLint |
+| `npm test` | Unit tests with Vitest |
+| `npm run typecheck` | TypeScript types |
+| `npm run build` | TypeScript and the production files in `dist/` |
+| `npm run test:e2e` | Build and browser tests on port `5197` |
+| `npm run check` | Lint, unit tests, build and browser tests |
+
+Playwright runs Chromium on desktop and WebKit with an iPhone screen size. Tests cover navigation, keyboard use, accessibility, sign-in and admin actions. The separate [live tests](../docs/LOCAL.md#live-browser-tests) create accounts and have extra requirements.
+
+Run `npm run preview` after a build to try the built pages locally. It uses the demo when `AUTH_API_TARGET` is empty. Production serves the contents of `dist/` over HTTPS. [Caddy](../Caddyfile) sends API and sign-in requests to Spring Boot before it serves the React page for other routes.

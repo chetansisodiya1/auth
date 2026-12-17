@@ -1,125 +1,93 @@
-# Local development
+# Run Chetqn Auth on your computer
 
-Run commands from `My-Oauth/` on macOS or Linux. Install JDK 25, Node.js 24 or 26, npm, Bash, curl, OpenSSL and Docker with Compose v2. Docker Desktop must be running. The Maven wrapper downloads Maven 3.9.16 and verifies its checksum.
+Use this guide for the full app on macOS or Linux. For a quick look at the pages without a database, use the [frontend demo](../frontend/README.md#run-the-standalone-ui-demo).
+
+[Start](#start-and-stop) · [Email](#email-delivery) · [Google and GitHub](#google-and-github) · [Admin](#admin-panel-and-applications) · [MySQL](#local-secrets-and-data) · [Tests](#run-the-checks) · [Help](#troubleshooting)
 
 ## Start and stop
+
+Install JDK 25, Node.js 24 or 26, npm, Bash, curl, OpenSSL and Docker with Compose v2. On a Mac, start Docker Desktop. Use the terminal in the project root, where you can see `scripts/`, `server/` and `frontend/`.
+
+```sh
+java -version
+node -v
+npm -v
+docker compose version
+docker info > /dev/null
+```
+
+Use the same project folder for daily work. Two copies on the same computer can share the same Docker database. Before you move the project, back up the original database passwords, master key and signing key.
 
 ```sh
 ./scripts/dev.sh
 ```
 
-The launcher runs [init-local.sh](../scripts/init-local.sh), waits for the local services, builds Spring Boot and starts Vite with the real API. The dev server runs a copy of the JAR in `.local/` so a separate Maven verification can rebuild `server/target/` safely.
+The first run downloads Maven through the included wrapper, installs missing frontend packages and builds Spring Boot. It also creates your private local files. Wait for `Sign in at http://localhost:5173`. The first build can take a few minutes.
 
-Use **http://localhost:5173** consistently as the browser origin. Vite routes requests to `http://127.0.0.1:8080`. Register application callback URLs with the exact host, port and path. If you test a second application, keep it on a different host such as `127.0.0.1` so the central cookie stays at the issuer and cross-origin SSO can be verified.
+| Service | Where to find it | How to check it |
+| --- | --- | --- |
+| React and Vite | [localhost:5173](http://localhost:5173/sign-in) | The sign-in page opens without a **Demo** button. |
+| Spring Boot | [127.0.0.1:8080](http://127.0.0.1:8080/actuator/health) | The health response says `UP`. |
+| MySQL | `127.0.0.1:3307` | The container shows `healthy`. |
+| Mailpit | [127.0.0.1:8025](http://127.0.0.1:8025) | The inbox opens. Mail arrives on SMTP port `1025`. |
 
-Stop the launcher with `Ctrl+C` or run `./scripts/dev.sh --stop` from another terminal. To stop MySQL and Mailpit while retaining the database volume, run
+Always use `http://localhost:5173` in the browser. Switching between `localhost` and `127.0.0.1` changes the cookie host and can interrupt sign-in.
+
+- **Stop the app.** Press **Ctrl+C** in its terminal or run `./scripts/dev.sh --stop` in a second terminal. MySQL and Mailpit keep running.
+- **Restart the app.** Run `./scripts/dev.sh` again after changing Java code or private settings. Vite picks up most React changes as you edit.
+- **Update packages.** If the frontend lockfile changed, stop the app and run `(cd frontend && npm ci)`.
+
+To check or stop the remaining containers while keeping the database volume, use the local Compose file.
 
 ```sh
+docker compose --env-file .local/dev.env -f compose.local.yaml ps
 docker compose --env-file .local/dev.env -f compose.local.yaml stop
 ```
 
-Run `./scripts/dev.sh` again to resume. Changes to Java or private environment files need a restart. Vite reloads React changes automatically. Run `npm ci` in the relevant Node project after lockfile changes.
-
-## Admin panel and applications
-
-Chetqn Auth uses `USER` and `ADMIN`. New accounts always start as `USER`. The first login has no special privileges. If an admin already exists, sign in with that account or ask them to grant access.
-
-### First admin on an empty installation
-
-1. Sign in, open **Security**, set up an authenticator, save the recovery codes and copy the **Account ID**.
-2. Run `./scripts/admin.sh` from the project root and enter the Account ID. For an external development database use `./scripts/admin.sh --external-db`. The key expires after ten minutes. Keep the terminal private.
-3. Refresh **Security** and choose **Activate admin access**. Enter the key and a fresh authenticator code. If your last sign-in was over 15 minutes ago, sign in again.
-4. Activation opens the **Admin panel**. On later visits, unlock it with a new authenticator code. Access lasts 15 minutes. **Lock** closes the panel while keeping the account signed in.
-
-On the first start after the V5 update, existing administrators retain their accounts as `ADMIN` and need to sign in again. Unused setup keys from the previous release expire. The script refuses new setup keys as long as an admin exists.
-
-### Give another account admin access
-
-1. Ask the other user to sign in and finish **Security → Authenticator app → Set up**. They should save their own recovery codes.
-2. As an admin, open **Admin panel → Users**, find that person and open **Manage access**. If the page still shows the authenticator as off, select **Check again**.
-3. Select **Grant admin access** and confirm with a fresh code from your own authenticator. The other user must sign in again to see **Admin panel**.
-
-All admins have the same permissions. They can grant admin access and remove another admin’s access, including yours. An admin cannot demote or block themselves. To block another admin, first select **Remove admin access**, then **Block account**. Every admin request checks the account and unlock status on the server.
-
-### Register an application
-
-Register applications from **Admin → Applications → Register application**:
-
-| Field | Notes |
-| --- | --- |
-| Application name | Shown on the sign-in screen, up to 64 characters |
-| Website URL | Exact HTTPS address; HTTP is accepted only on a local HTTP origin |
-| Callback URL | Exact registered redirect URI, including port and path |
-| Logo | Optional square JPG, PNG or WebP, stored as a 256 × 256 JPEG |
-| Scopes | `openid` is required; add `profile` and `email` as needed |
-
-The server generates the Client ID and Client Secret. The secret is displayed once; copy it into the application's private server configuration. Editing the callback or scopes, rotating the secret or disabling the application invalidates pending sign-in requests and existing grants for that application. No `clients.properties` file or server restart is involved.
-
 ## Email delivery
 
-Verification codes and password resets use the [HTML and plain text templates](../server/src/main/resources/templates/), with an embedded [CA monogram](../server/src/main/resources/mail/ca.png). The sign-up code is a six-character string, including any leading zeros. The default expiry is 10 minutes. Resending replaces the code and refreshes the displayed expiry. Password reset links are single-use and expire after 15 minutes.
+### Try sign-up with Mailpit
 
-By default, email goes to [Mailpit](http://127.0.0.1:8025). For real email through Gmail, follow these steps.
+Mailpit is a test inbox on your computer. It catches outgoing messages. Anyone with access to the inbox can read the codes, so use test accounts and keep the ports local.
 
-1. Enable 2-Step Verification on the Google account, then create a 16-character **App Password** (Google Account → Security → App passwords).
-2. Edit the private [`.local/mail.env`](../.local/mail.env) file created on first run. Keep permissions at `600`.
+1. Open [Create an account](http://localhost:5173/sign-up). Enter a name, a test email such as `alex@example.com` and a password of 12–128 characters.
+2. Find the message in [Mailpit](http://127.0.0.1:8025). Enter all six digits, including any leading zero.
+3. Check that the dashboard opens. To test a password reset, sign out and choose **Continue with email → Forgot password?**
+
+An email code lasts 10 minutes. You can request a new one after 30 seconds. Use the newest code. A reset link works once and lasts 15 minutes. The reset request shows the same message for known and unknown addresses.
+
+### Send real mail with Gmail
+
+Enable **2-Step Verification** in your Google Account and create an [App Password](https://myaccount.google.com/apppasswords) if your account supports it. Stop the launcher. Open `.local/mail.env` in a private editor and fill in both values.
 
 ```dotenv
-GMAIL_ADDRESS='you@gmail.com'
-GMAIL_APP_PASSWORD='the 16-character app password'
+GMAIL_ADDRESS=''
+GMAIL_APP_PASSWORD=''
 ```
 
-3. Restart `./scripts/dev.sh`. When both values are present, the launcher validates them and switches SMTP to `smtp.gmail.com:587` with STARTTLS. Leave both blank to keep using Mailpit.
+Put the address and the 16-character app password inside the quotes. Use the app password, never your normal Google password. Restart the launcher. It should print `Mail delivery set to Gmail with mandatory STARTTLS.` The server now uses `smtp.gmail.com` on port `587`. Check the recipient's inbox, even if Mailpit is still running.
 
-The app password is read only by the backend launcher. Never place it in `frontend/`, `.env.example`, source control, chat or support logs.
-
-## Local secrets and data
-
-See the Hinglish guide for [IntelliJ setup and read-only queries](GUIDE-HINGLISH.md#intellij-mein-mysql-connect-karo) and [connection errors](GUIDE-HINGLISH.md#test-connection-fail-ho-to).
-
-The first run creates `.local/dev.env` and `.local/signing.pem` with restricted permissions. The environment file holds the database settings, random master key, signing-key path, origin and optional sample client credentials. Keep both files together and out of source control. The signing-key URI uses an absolute path. Update it if you move the project. The launcher sources this file as Bash, so only use trusted values.
-
-MySQL 9.7 runs inside the `chetqn-auth-local` Compose project on loopback port **3307**. Existing MySQL on 3306 is left alone. The database is `chetqn_auth`, and the app connects as `chetqn_user`. The persistent volume retains existing database credentials on subsequent starts. Changing the password in the environment file alone will not rotate a MySQL user's password.
-
-Mailpit accepts SMTP on port 1025. Read verification codes and reset links at [the local inbox](http://127.0.0.1:8025). This inbox is shared by local tests and has no login. Use test data. Keep the ports private.
-
-### Optional existing MySQL instance
-
-Use a separate schema and a dedicated user on a loopback MySQL server. Run `./scripts/init-local.sh` once and keep the generated environment file private. For a fresh database an administrator can use the following SQL in a secure MySQL session. Choose a new unique password, and use the same value in `.local/dev.env`. Adjust the account host if your server matches loopback differently.
-
-```sql
-CREATE DATABASE chetqn_auth CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
-CREATE USER 'chetqn_user'@'127.0.0.1' IDENTIFIED BY '<unique random password>';
-GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES
-  ON `chetqn\_auth`.* TO 'chetqn_user'@'127.0.0.1';
--- The V5 table rename requires a grant limited to its historical source name.
-GRANT CREATE, DROP ON chetqn_auth.owner_setup TO 'chetqn_user'@'127.0.0.1';
-```
-
-Set `DB_PORT=3306`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` in `.local/dev.env`. Keep the other entries. If switching from the bundled database, first stop the local Compose services and save the original environment file privately. Use the external flag on every start with this configuration.
-
-```sh
-./scripts/dev.sh --external-db
-```
-
-This starts only Mailpit through Compose. For an existing restricted V4 database, review [V5 permissions](DEPLOYMENT.md#upgrade-an-existing-database) before upgrading. Flyway creates the application tables on the selected MySQL instance. Use an empty dedicated schema. The local JDBC profile enables public key retrieval for loopback development. Use the production TLS settings for remote connections.
+To return to Mailpit, clear both values and restart. Google sign-in has its own settings below.
 
 ## Google and GitHub
 
-Use separate registrations for development and production. Register a **Web application** in Google Cloud and an **OAuth App** in GitHub. Allow test users as necessary in Google's consent settings.
+Email works on its own. To enable a social sign-in button, create a separate registration for local development in the provider's developer console.
 
-| Provider | Local callback | Requested scopes |
-| --- | --- | --- |
-| Google | `http://localhost:5173/login/oauth2/code/google` | `openid profile email` |
-| GitHub | `http://localhost:5173/login/oauth2/code/github` | `read:user user:email` |
+| Provider | Registration type | Exact local callback | Access requested |
+| --- | --- | --- | --- |
+| Google | Web application | `http://localhost:5173/login/oauth2/code/google` | `openid profile email` |
+| GitHub | OAuth App | `http://localhost:5173/login/oauth2/code/github` | `read:user user:email` |
 
-Create a private `.local/providers.env` and fill only the providers you want to enable. Use shell-safe quoting. Never use a `VITE_` prefix or put credentials under `frontend/`.
+Use `http://localhost:5173` as the local site address. Add Google test users if the consent screen is in testing mode.
+
+After the first run, create the private settings file if needed.
 
 ```sh
-umask 077
-touch .local/providers.env
+(umask 077 && touch .local/providers.env)
 chmod 600 .local/providers.env
 ```
+
+Open `.local/providers.env` in an editor. Fill in the ID and secret for each provider you want to use. Leave both entries empty for any provider you want to skip.
 
 ```dotenv
 GOOGLE_CLIENT_ID=''
@@ -128,36 +96,128 @@ GITHUB_CLIENT_ID=''
 GITHUB_CLIENT_SECRET=''
 ```
 
-Restart the launcher. Both fields for each provider must be filled together. Empty pairs keep the corresponding provider disabled. A disabled button click shows an explanatory message and allows email sign-in.
+Restart `./scripts/dev.sh`. Sign in with the provider, complete any second step and check your profile. Keep these values on the server. Never put them in `frontend/` or in a variable that starts with `VITE_`.
 
 ### Use Google and GitHub with one account
 
-If a sign-in says the email already has an account, use the original sign-in method first. For an account created through Google, follow these steps.
+If the email already belongs to an account, sign in with the original method first. This proves you can access that account.
 
-1. [Sign in with Google](http://localhost:5173/sign-in) and complete two-step verification if enabled.
-2. Open [Security](http://localhost:5173/security) → **Connected accounts** and select **Link GitHub**. If your last login was more than 15 minutes ago, sign out and sign back in first.
-3. Authorize the GitHub account whose verified primary email matches your Chetqn email. Private GitHub email addresses work with the `user:email` scope.
-4. Review the provider and email. Select **Confirm link** to enable GitHub sign-in and end your other Chetqn sessions. **Cancel** leaves the account unchanged.
-5. Sign out, then use **Continue with GitHub**. The same profile and any existing two-step verification apply.
+1. Open **Security → Connected accounts**. If you signed in more than 15 minutes ago, sign out and sign back in.
+2. Choose **Link GitHub** or **Link Google**. Use the same verified email. GitHub must mark it as your verified primary email. It can be private.
+3. Review the email and provider. **Confirm link** keeps this session and signs you out of other Chetqn Auth sessions. **Cancel** leaves the account unchanged.
+4. Sign out and test the new method. You should see the same profile and account ID.
 
-To add Google to an existing account, follow the same steps with **Link Google**. A different verified email or a provider identity already linked to an account cannot replace an existing sign-in method. No manual database edits or new credentials are needed. This feature uses the Spring Boot backend and is unavailable in the standalone Vite demo.
+## Admin panel and applications
+
+### First admin on an empty installation
+
+The first person to register gets the `USER` role. To create the first admin, you need access to the server and to the account you want to activate.
+
+1. Sign in and open **Security → Authenticator app → Set up**. Scan the QR code, enter the current code and save all eight recovery codes privately.
+2. Copy your **Account ID** from **Security**. Open a second terminal in the project root and run `./scripts/admin.sh`. Use `./scripts/admin.sh --external-db` only if you chose the external database setup below.
+3. Enter the ID at the prompt. The script gives you a one-time setup key. Keep it private. It expires in 10 minutes.
+4. Refresh **Security** and select **Activate admin access**. Enter the key and a fresh authenticator code. Wait for the next code if you just used one. Sign in again if your login is over 15 minutes old.
+5. Open **Admin panel**. It stays unlocked for 15 minutes. **Lock** closes admin access while keeping you signed in.
+
+The script stops issuing keys once an admin exists. For a live server, use the [production procedure](DEPLOYMENT.md#activate-the-first-admin-and-register-apps).
+
+### Give another account admin access
+
+Ask the person to sign in and set up their own authenticator. Open **Admin panel → Users**, find their account and open **Manage access**. Select **Check again** if the page still shows their authenticator as off. Select **Grant admin access** and enter a fresh code from your own authenticator. They must sign in again.
+
+All admins have the same permissions. Another admin can remove your access. You cannot remove your own role or block yourself. To block another admin, first use **Remove admin access**.
+
+### Register an application
+
+Open **Admin panel → Applications → Register application**. Only register apps you trust. They can receive the approved account details without a separate consent screen.
+
+| Field | Example for a local app | What it means |
+| --- | --- | --- |
+| Application name | `My Blog` | Name shown to the user, up to 64 characters |
+| Website URL | `http://127.0.0.1:4000` | Your app's home page |
+| Callback URL | `http://127.0.0.1:4000/auth/callback` | Backend route that receives the sign-in result |
+| Logo | Optional | JPG, PNG or WebP. The editor crops it to a square. |
+| Scopes | `openid profile` | Always include `openid`. Add `profile` for the name and `email` for the verified email. |
+
+Replace the example addresses with your app's URLs. During local testing, keep Chetqn Auth at `localhost` and run your other site at `127.0.0.1`. Different ports on the same host can share cookies. Local HTTP is allowed only for loopback addresses on a local HTTP setup. Use HTTPS in production.
+
+Confirm with your authenticator. Save the client ID and secret in the app's private backend settings. The panel shows the secret only once. Follow [Integrating a trusted app](ARCHITECTURE.md#integrating-a-trusted-app) to finish the connection. Changing a callback or scope, changing the app status or rotating its secret clears pending requests and saved grants for that app. Update the app's own secret when you rotate it.
+
+## Local secrets and data
+
+On the first run, the launcher creates the local database settings, signing key and an empty mail configuration. It loads the `.env` files as shell commands. Only use files and values you trust. Never share a screenshot of these files.
+
+| File | What to keep |
+| --- | --- |
+| `.local/dev.env` | Database settings, master key, signing key path and local issuer URL |
+| `.local/signing.pem` | Private key used to sign tokens |
+| `.local/mail.env` | Optional Gmail settings |
+| `.local/providers.env` | Optional Google and GitHub credentials |
+
+**Moving the project or cloning it again?** If you want to keep using the same database, restore the original `dev.env` and `signing.pem` in `.local/` before starting. Update the full `AUTH_SIGNING_KEY` path in `.local/dev.env` to point to the restored file. Keep the `file:` prefix. Restore any mail and provider files you use.
+
+The master key protects authenticator secrets. Store an encrypted copy of the original files separately from your database backup. Moving to a new computer also requires a copy of the database if you want to keep the accounts.
+
+### View MySQL
+
+The default setup uses MySQL 9.7 in Docker. The server listens on port `3306` inside the container. Docker exposes it on `127.0.0.1:3307` on your computer. The volume `chetqn-auth-local_dev-db` holds the database. Removing this volume can erase the accounts.
+
+For a read-only report, run `./scripts/view-local.sh` while the bundled MySQL container is running. The report includes names and email addresses. Keep the output private.
+
+In IntelliJ or MySQL Workbench, use host `127.0.0.1`, port `3307`, database `chetqn_auth` and user `chetqn_user`. Copy only the value of `DB_PASSWORD` from `.local/dev.env` into the password field. Use the actual `DB_PORT` if you changed it.
+
+```sql
+SELECT DATABASE(), VERSION();
+SHOW TABLES;
+SELECT account_role, COUNT(*) AS accounts
+FROM users
+GROUP BY account_role;
+```
+
+The Hinglish guide has [IntelliJ steps](GUIDE-HINGLISH.md#intellij-mein-mysql-connect-karo) and [connection fixes](GUIDE-HINGLISH.md#test-connection-fail-ho-to).
+
+### Optional existing MySQL instance
+
+Skip this section if you use Docker for MySQL. To use a MySQL server already running on your computer, choose a new database just for Chetqn Auth. Stop the launcher and the [local containers](#start-and-stop). Save a private copy of the current settings before switching.
+
+Run `./scripts/init-local.sh` if you have no settings yet. Ask a database administrator to run the following statements for a **new** database. Replace the password placeholder with a unique random password in a private MySQL session. Match the user host to your local setup.
+
+```sql
+CREATE DATABASE chetqn_auth CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+CREATE USER 'chetqn_user'@'127.0.0.1' IDENTIFIED BY '<unique random password>';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES
+  ON `chetqn\_auth`.* TO 'chetqn_user'@'127.0.0.1';
+GRANT CREATE, DROP ON chetqn_auth.owner_setup TO 'chetqn_user'@'127.0.0.1';
+```
+
+The last grant allows the V5 migration to rename a table. For an existing installation, read [Upgrade an existing database](DEPLOYMENT.md#upgrade-an-existing-database) first.
+
+Set `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` in `.local/dev.env` to match. Port `3306` is common. Keep the other values. Use this command each time you start with those settings.
+
+```sh
+./scripts/dev.sh --external-db
+```
+
+Docker starts Mailpit only. Spring Boot applies migrations to the database you selected. For this mode, the admin script also needs the `mysql` command on your computer.
 
 ## Run components separately
 
-Start the supporting services before the application processes.
+Use this option to run Java and React in separate terminals. Stop any running launcher first. These commands use the bundled database and Mailpit.
 
 ```sh
 ./scripts/init-local.sh
 docker compose --env-file .local/dev.env -f compose.local.yaml up -d --wait
 ```
 
-In the backend terminal, load the private variables in a subshell. Keep them out of the frontend shell.
+Start the backend in Bash or zsh. The parentheses keep the private variables in this process.
 
 ```sh
 (
   set -a
   source .local/dev.env
-  if [ -f .local/providers.env ]; then source .local/providers.env; fi
+  if [ -f .local/providers.env ]; then
+    source .local/providers.env
+  fi
   set +a
   unset MYSQL_ROOT_PASSWORD
   cd server
@@ -165,7 +225,7 @@ In the backend terminal, load the private variables in a subshell. Keep them out
 )
 ```
 
-Run Vite in a second terminal. Running `npm run dev` without `AUTH_API_TARGET` enables the existing in-memory demo.
+In a second terminal, start Vite from the project root.
 
 ```sh
 cd frontend
@@ -173,44 +233,42 @@ npm ci
 AUTH_API_TARGET=http://127.0.0.1:8080 npm run dev -- --host localhost --port 5173 --strictPort
 ```
 
-### Optional sample apps
+The launcher handles the Gmail settings in `.local/mail.env`. Use `./scripts/dev.sh` if you need that setup.
 
-The loopback samples in [`samples/`](../samples/apps.mjs) exercise real browser redirects. First register both applications from the admin panel with these exact callbacks:
+## Run the checks
 
-| Application | Website and callback |
-| --- | --- |
-| Notes | `http://127.0.0.1:9101` and `http://127.0.0.1:9101/callback` |
-| Links | `http://127.0.0.1:9102` and `http://127.0.0.1:9102/callback` |
-
-Copy each generated Client ID and one-time Client Secret into `.local/dev.env`, replacing any existing sample values:
-
-```dotenv
-NOTES_CLIENT_ID='ca_...'
-NOTES_SECRET='...'
-LINKS_CLIENT_ID='ca_...'
-LINKS_SECRET='...'
-```
-
-Then start both samples in a third terminal after [discovery](http://localhost:5173/.well-known/openid-configuration) responds:
+Start Docker. For a fresh clone, install the frontend dependencies and the two test browsers first.
 
 ```sh
-(
-  set -a
-  source .local/dev.env
-  set +a
-  cd samples
-  npm ci
-  npm start
-)
+(cd frontend && npm ci && npx playwright install chromium --only-shell && npx playwright install webkit)
+./scripts/check.sh
 ```
 
-The samples keep their own sessions in memory and are for development only. The default launcher does not start them.
+The standard checks start their own MySQL container. They check the Java services, migrations, login flows and app permissions. Next, the script runs lint, frontend unit tests, a production build and Playwright tests on port `5197`. The browser tests use a demo or mocked responses. Provider tests use local test servers. Use your real provider registration to check the final Google or GitHub login.
+
+### Live browser tests
+
+Live tests create accounts in the running database. Use a disposable installation with Mailpit and no real email credentials. Never point these tests at a database you use for real accounts.
+
+To test sign-up, email verification, password reset and sign-in without a connected app, start the disposable installation on `http://localhost:5173`. Keep Mailpit on port `8025`. In a second terminal, run this from the project root.
+
+```sh
+(cd frontend && npm run test:live -- --grep 'password reset revokes')
+```
+
+The full `./scripts/check.sh --live` and `npm run test:live` commands also run two tests that expect external apps named Notes and Links on `127.0.0.1:9101` and `127.0.0.1:9102`. Those apps are not included. The [live test file](../frontend/tests/backend.live.ts) defines the routes, buttons and redirects it expects. Skip the full live suite unless you provide and register compatible apps.
 
 ## Troubleshooting
 
-- **Port in use**. Stop the process that owns the development port. The launcher's strict Vite port prevents a silent issuer change. If only 3307 is busy, set `DB_PORT` to a free port before starting the bundled database.
-- **A Demo button appears**. The frontend started without the real API proxy. Use the root launcher or set `AUTH_API_TARGET` explicitly.
-- **No code in Mailpit**. Confirm SMTP port 1025 and Mailpit are reachable, then use Resend after 30 seconds. The API does not expose reset tokens or verification codes.
-- **Stale sign-in or expired flow**. Return to the requesting app and start login again in the same browser. App requests and second-factor challenges expire after ten minutes.
-- **Testcontainers on macOS**. Use `./scripts/check.sh`. It selects the Docker Desktop user socket when the system socket is absent.
-- **Flyway version warning**. The MySQL 9.7 migrations and repeat startups have passed the integration checks here. This Flyway release reports official verification through MySQL 9.4. Retest migrations and restore procedures on upgrades.
+| What you see | What to check |
+| --- | --- |
+| The site does not open | Start Docker, run `./scripts/dev.sh` and wait for the sign-in message. Check [backend health](http://127.0.0.1:8080/actuator/health). |
+| A port is busy | Check which app owns the port. If only `3307` is busy, set a free `DB_PORT` in `.local/dev.env` and restart. Keep Vite on `5173`. |
+| A **Demo** button appears | Start the root launcher or set `AUTH_API_TARGET` in the frontend terminal. |
+| Mailpit is empty | Check whether Gmail is active. Check the inbox address, wait 30 seconds and request a new code. |
+| A social button says the provider is unavailable | Check the provider ID and secret together. Restart the launcher. |
+| The provider rejects the callback | Compare the registered URL with the table above, including the host, port and path. |
+| The sign-in request expired | Start again from the app that sent you here. Use the same browser. |
+| MySQL rejects the password | Confirm the port and the original password. Editing the file alone does not update an existing MySQL user. |
+| Docker works but the Java tests cannot connect | On macOS, run `./scripts/check.sh`. It checks Docker Desktop's user socket. |
+| Flyway warns about MySQL 9.7 | The database version is newer than the version verified by this Flyway release. Check the migration results and test upgrades on a restored copy first. |

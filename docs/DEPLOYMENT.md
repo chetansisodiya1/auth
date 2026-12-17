@@ -1,16 +1,31 @@
 # Deploy Chetqn Auth
 
-The production stack runs Caddy, one Spring Boot service and MySQL 9.7 on one Docker Compose host. Caddy serves the React build and terminates HTTPS. The database has a private network and a persistent volume. Only Caddy publishes host ports. The local sample apps and Mailpit are excluded.
+This guide runs Chetqn Auth on one Linux server with Docker Compose. **Your GitHub repository can stay private.** Visitors only need access to the login site.
+
+[Prepare](#before-starting) · [First setup](#create-the-production-settings) · [Upgrade](#upgrade-an-existing-database) · [Launch](#launch-and-verify) · [Admin access](#activate-the-first-admin-and-register-apps) · [Backups](#backup-and-recovery) · [Rollback](#release-and-rollback)
+
+| Service in [compose.yaml](../compose.yaml) | What it does | Public access |
+| --- | --- | --- |
+| `web` | Caddy serves the React build, manages HTTPS and forwards login and API requests. | TCP ports 80 and 443 |
+| `server` | Spring Boot checks accounts, sends email and issues tokens. | Private, port 8080 |
+| `mysql` | MySQL 9.7 stores accounts, sessions and registered apps in a Docker volume. | Private, port 3306 |
+
+Use [local development](LOCAL.md) to run the app on a laptop. Production uses separate keys, a separate database and a real mail service.
 
 ## Before starting
 
-The GitHub repository can stay private while the login site is public. To deploy from a private repository, give the host read-only access to this repository with a [GitHub deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys#deploy-keys), or copy a release built by your CI system. Keep the private key on the host, outside the checkout. Create the production credentials separately on that host.
+1. **Choose a permanent address.** This guide uses `auth.example.com`. Replace it with your hostname throughout. The full address, `https://auth.example.com`, is the issuer that connected apps trust. Changing it later affects how those apps identify users.
+2. **Prepare the host.** Install Docker Engine, Compose v2, Bash, OpenSSL and curl. Install GnuPG and gzip for backups. Keep the clock in sync. Leave space for builds, MySQL and backups.
+3. **Set up DNS and the firewall.** Point the hostname to the server. Remove a stale IPv6 record if the host cannot accept IPv6. Allow public TCP ports 80 and 443. Restrict SSH to trusted operators. Keep the database and Java ports private.
+4. **Prepare email.** Choose an SMTP service that supports authentication and STARTTLS. Verify the sender address or domain and add the DNS records your provider requires.
+5. **Get the release.** Use a [read-only GitHub deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys#deploy-keys) or transfer a release from your build system. Keep the deploy key outside the project folder.
+6. **Plan recovery.** Decide where you will store encrypted database backups and separate copies of the private settings. Test recovery before accepting real users.
 
-Use a trusted Linux host with Docker Engine, Compose v2, OpenSSL, reliable clock synchronization and space for the database and image builds. Plan encrypted off-host backups and test a restore. Restrict SSH and expose only the required traffic. For public HTTPS, point a dedicated hostname such as `auth.example.com` at this host. Make TCP 80 and 443 reachable for Caddy. Remove stale AAAA records if IPv6 is unavailable.
+Run the commands below in the project folder on the deployment host. This setup assumes [Caddy](../Caddyfile) receives traffic directly. If you add another proxy, configure which forwarded headers to trust and verify client addresses, redirects and cookies again.
 
-Choose a stable origin for the issuer. Changing it changes the identity namespace used by every connected app. The standard setup assumes Caddy is the public edge. Keep Spring Boot off the public network. If you introduce another proxy, configure the trusted forwarding chain explicitly and verify client IP limits, redirects and secure cookies.
+## Create the production settings
 
-Run commands from the project root, with deployment access limited to trusted operators.
+**Use these commands once for a new installation.** For an existing server, keep its matching configuration and go to [Upgrade an existing database](#upgrade-an-existing-database).
 
 ```sh
 umask 077
@@ -18,119 +33,161 @@ cp -n .env.example .env
 ./scripts/init-production.sh
 ```
 
-The initializer refuses to overwrite an existing directory. It defaults to `.local/production`. To use a private external directory, set the same absolute `AUTH_CONFIG_DIR` in your shell before initialization and in `.env` for Compose. The initializer reads its process environment. Keep the parent directory mode 0700. The generated files inside it are readable by unprivileged container users through read-only mounts.
+[init-production.sh](../scripts/init-production.sh) creates `.local/production/` and refuses to overwrite an existing directory. If you want a different location, export `AUTH_CONFIG_DIR` with an absolute path **before** running the script. Put the same path in `.env` for Compose. The script reads your shell environment.
 
-### Public settings
+### Set the site and mail addresses
 
-Edit `.env` using [.env.example](../.env.example) as a template.
+Edit the private `.env` file. Use [.env.example](../.env.example) as a reference.
 
-| Setting | Required value |
+| Setting | What to enter |
 | --- | --- |
-| `AUTH_DOMAIN` | Public hostname without scheme, port or path |
-| `AUTH_ORIGIN` | Exact `https://` origin for that hostname, with no trailing slash |
-| `SMTP_HOST`, `SMTP_PORT` | SMTP submission server supporting STARTTLS, normally port 587 |
-| `SMTP_USERNAME`, `MAIL_FROM` | SMTP login name and verified sender address |
-| `AUTH_CONFIG_DIR` | Protected directory prepared above |
-| `HTTP_BIND`, `HTTPS_BIND` | Default host ports 80 and 443 |
+| `AUTH_DOMAIN` | The public hostname, such as `auth.example.com` |
+| `AUTH_ORIGIN` | The same host with `https://` and no trailing slash or path |
+| `SMTP_HOST` and `SMTP_PORT` | Your provider's SMTP server and STARTTLS port, usually `587` |
+| `SMTP_USERNAME` | The login name your mail provider gives you |
+| `MAIL_FROM` | A verified sender address |
+| `AUTH_CONFIG_DIR` | The private directory created above |
+| `HTTP_BIND` and `HTTPS_BIND` | Host ports. Keep `80` and `443` for the standard setup. |
 
-Resend SMTP is one option. Verify the sender domain and configure the provider's DNS records. The production profile requires SMTP authentication, STARTTLS and certificate hostname validation. Empty mail settings fail startup. Health checks do not send mail.
+### Set passwords and provider keys
 
-### Private settings
+Open `.local/production/app/production.properties` in a private editor. If you chose a different directory, use its `app/production.properties`. This is a Java properties file. Enter values after `=` without shell quotes. Escape special characters such as backslashes using Java properties rules.
 
-Edit `app/production.properties` inside the private directory. This is a Java properties file. Use literal values with appropriate properties escaping, without shell quotes. Supply `SMTP_PASSWORD`. Optionally set `GOOGLE_CLIENT_ID` with `GOOGLE_CLIENT_SECRET`, and `GITHUB_CLIENT_ID` with `GITHUB_CLIENT_SECRET`. Leave both values blank for a disabled provider.
+| Entry | What to do |
+| --- | --- |
+| `AUTH_MASTER_KEY` | Keep the generated value. It protects authenticator secrets and verification records. |
+| `SMTP_PASSWORD` | Required. Enter the SMTP password or sending key from your mail provider. |
+| `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` | Optional. Use a Google OAuth web application for this production site. |
+| `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` | Optional. Use a GitHub OAuth App for this production site. |
 
-Configure the external providers with the exact public callback URLs, replacing the example hostname.
+Leave both values blank to disable a provider. If you enable one, set both values and register the exact callback in the provider's console.
 
-- Google Web application uses `https://auth.example.com/login/oauth2/code/google`.
-- GitHub OAuth App uses `https://auth.example.com/login/oauth2/code/github`.
+| Provider | Example callback |
+| --- | --- |
+| Google | `https://auth.example.com/login/oauth2/code/google` |
+| GitHub | `https://auth.example.com/login/oauth2/code/github` |
 
-Keep `AUTH_MASTER_KEY`, `app/signing.pem`, `database-password` and `mysql-root-password` private. The generated master key protects TOTP secrets and keyed digests. Replacing it without a migration can lock users out. Protect a separate encrypted copy of the configuration directory and deployment settings. Database backups do not include these files.
+Production requires the mail settings even if you use social sign-in. The server checks the mail server's certificate and requires STARTTLS. A successful startup alone cannot confirm delivery.
 
-If an editor replaces a file with a new one, ensure the container user can still read the mounted file. Do not loosen permissions on the host's private parent directory. Never place secrets in `frontend/`, image build arguments, tracked files, shell history or support logs.
+### Protect the private files
+
+- Keep the top-level private directory at mode `0700`. The files inside have permissions that let the container users read their read-only mounts. If an editor replaces a file, check that the container can still read it. Keep the parent directory private.
+- Store an encrypted copy of `.env` and the complete private directory separately from the database backup. Include `app/signing.pem`, `app/production.properties`, `database-password` and `mysql-root-password`.
+- Replacing `AUTH_MASTER_KEY` without migrating protected data can lock users out. Generating new files will not recover the old keys.
+- Keep real credentials out of Git, React, Docker build arguments, shell history, chat and logs.
 
 ## Upgrade an existing database
 
-Skip this section for a fresh production volume. Its [initial grants](../scripts/mysql-grants.sql) already include the permission for V5. For an existing installation, verify the database and volume, record an encrypted backup and test the upgrade on a restored copy. Keep the old server stopped during the role migration.
+**Fresh database?** Continue to [Launch and verify](#launch-and-verify). MySQL applies [mysql-grants.sql](../scripts/mysql-grants.sql) when it first creates the volume. It gives the app account the data and schema permissions needed by the current migrations.
 
-V5 renames the V4 setup table to `admin_setup`. MySQL requires permission to drop the old name as part of the rename. An existing restricted installation using the previous grants needs this table-specific grant **before** starting the new server. Have the database administrator apply it to the actual application account. Use the host part from your installation.
+**Existing database?** Confirm the Compose project, volume and keys. Take an [encrypted backup](#backup-and-recovery), test the update on a restored copy and stop the old server during the role change. Existing volumes retain their original permissions. Never rerun the fresh-volume setup on a populated database.
+
+### Moving from V4 to V5
+
+[Migration V5](../server/src/main/resources/db/migration/V5__admin_and_user_roles.sql) renames the old setup table to `admin_setup`. MySQL requires permission to drop the old table name as part of a rename. If the existing app account lacks that permission, a database administrator should grant it on that table before the new server starts. Match the username and host to the actual installation.
 
 ```sql
 GRANT CREATE, DROP ON chetqn_auth.owner_setup TO 'chetqn_user'@'%';
 ```
 
-The historical table name is used only during the upgrade. After verifying V5, the database administrator can revoke this explicit table grant with `REVOKE CREATE, DROP ON chetqn_auth.owner_setup FROM 'chetqn_user'@'%'`. Leave the schema-level application grants intact. Do not rerun the fresh-volume initialization script against a populated database.
+After V5 succeeds, the database administrator can remove that specific grant if it was added for the upgrade. Keep the database-wide application permissions.
 
-V5 preserves account IDs, profile data, sign-in methods, authenticator enrollment, recovery codes and applications. It converts all previous administrative accounts to `ADMIN`, increments their security version and expires old setup keys. Have administrators sign in again. Normal users stay `USER`.
+```sql
+REVOKE CREATE, DROP ON chetqn_auth.owner_setup FROM 'chetqn_user'@'%';
+```
 
-## Activate the first admin and register apps
-
-After [launching the deployment](#launch-and-verify), check whether an admin already exists. Everyone starts as `USER` in a fresh database. A server operator can activate the first admin once.
-
-1. Sign in at `https://auth.example.com`, open **Security**, set up an authenticator, store the recovery codes and copy the **Account ID**.
-2. On the server, run `./scripts/admin.sh --production` and enter the production Account ID. The one-time key expires after ten minutes. Keep it out of chat and logs.
-3. Refresh **Security**, choose **Activate admin access** and enter the key and a fresh authenticator code. The account becomes `ADMIN`.
-4. Open **Admin panel**. Successful activation unlocks the panel for 15 minutes. On later visits, unlock it with a fresh authenticator code. Each privileged change requires a new code.
-5. Open **Applications → Register application** for each trusted app.
-
-| Field | Value |
-| --- | --- |
-| Application name | Shown on the sign-in screen, up to 64 characters |
-| Website URL | Exact HTTPS site address |
-| Callback URL | Exact HTTPS redirect URI, including port and path |
-| Logo | Optional square JPG, PNG or WebP, stored as 256 × 256 JPEG |
-| Scopes | `openid` plus `profile` and/or `email` as needed |
-
-The server generates the Client ID (`ca_…`) and a Client Secret. The secret is shown only once. Store it in the relying party's server secret store and keep it out of frontend code, build arguments and tracked files.
-
-- Every admin can grant or remove admin access under **Users**. The target must be active and have an authenticator for promotion. Every new admin can also remove your admin access. Self-demotion and self-blocking are forbidden.
-- Editing a callback or scopes, rotating a secret or disabling the app invalidates its pending requests and stored grants. Revoking a single central session ends that session.
-- Registered apps use server-side HTTP Basic client authentication and the authorization code flow with S256 PKCE. Register only first-party apps you trust to receive claims without an additional consent screen. See [the client flow](ARCHITECTURE.md#integrating-a-trusted-app).
-- The application registry lives in MySQL. No `clients.properties` file needs to be created or backed up separately; the database backup covers it.
-
-### Keeping admin access after deployment
-
-A fresh production database has its own accounts. An email address with admin access locally starts as an ordinary account there. Use the production Account ID and the nomination command on the production host. An update that reuses the existing database preserves administrator access. If an upgrade appears to remove all users, first check the Compose project, database volume and private configuration.
-
-Keep an encrypted, recoverable backup of the authenticator and test the restore. Store the eight single-use recovery codes separately. A recovery code can complete account sign-in. Unlocking the admin panel and making privileged changes require fresh authenticator codes. An admin cannot disable their own authenticator, and the setup script refuses further nominations while an admin exists.
-
-If a code fails, check the selected authenticator entry, clock synchronization and the original `AUTH_MASTER_KEY` for this database. A code used at sign-in cannot be reused for unlocking the panel. Password resets preserve the second factor.
-
-If a phone is lost, restore the original authenticator entry from a trusted backup. If another trusted admin is available and the affected person has recovery codes, confirm their identity independently before changing access. The other admin can demote the affected account to `USER`. That person can sign in with a recovery code, use another proof to disable the lost authenticator, enroll the replacement and save the new recovery codes. The trusted admin can then promote them again. A sole admin without a recoverable authenticator needs separately verified operator recovery. There is no automatic bypass.
+V5 preserves account IDs, profiles, sign-in methods, authenticators, recovery codes and apps. It gives previous administrators the `ADMIN` role and expires the old setup keys. Admins must sign in again. Regular users remain `USER`. Keep applied Flyway migration files unchanged.
 
 ## Launch and verify
+
+Build the release and wait for the services to start.
 
 ```sh
 docker compose config --quiet
 docker compose build
 docker compose up -d --wait --wait-timeout 180
 docker compose ps
+```
+
+Check Caddy, the internal health endpoint and the public sign-in settings. Replace the example hostname in the last three commands.
+
+```sh
 docker compose exec -T web caddy validate --config /etc/caddy/Caddyfile
 docker compose exec -T server wget -qO- http://127.0.0.1:8080/actuator/health
 curl -fsS https://auth.example.com/.well-known/openid-configuration
 curl -fsS https://auth.example.com/oauth2/jwks
+curl -sS -o /dev/null -w '%{http_code}\n' https://auth.example.com/actuator/health
 ```
 
-Use the real hostname in the last two commands. Confirm the exact issuer, endpoints and an ES256 public key. Public `/actuator/health` must return 404. Check the browser's `__Host-CHETQN` session cookie for Secure, HttpOnly, SameSite=Lax, path `/` and no Domain. Exercise signup, actual mail delivery, reset, each configured provider, second factor, two connected apps and logout before directing users to the service.
+| Check | Expected result |
+| --- | --- |
+| Containers | MySQL and Spring Boot are healthy. Caddy is running and its configuration is valid. |
+| Internal health | The server returns `UP`. |
+| Discovery | The issuer exactly matches `AUTH_ORIGIN`. The login and token URLs use the same public site. |
+| Public keys | The key set includes the active ES256 public key. |
+| Public health URL | Caddy returns `404`. |
+| Browser cookie | `__Host-CHETQN` has `Secure`, `HttpOnly`, `SameSite=Lax` and path `/`. It has no `Domain` attribute. |
 
-Caddy stores certificates and state in the `caddy_data` and `caddy_config` volumes. The server runs as UID 10001 with a read-only filesystem and a temporary `/tmp`. Production JDBC requires TLS. For a remote managed database, configure CA trust and `VERIFY_IDENTITY` with a matching database hostname.
+Use a test account you control. Check sign-up, actual email delivery, reset links, every enabled provider, two-step verification and sign-out. After registering apps, try [signing in to two websites](ARCHITECTURE.md#a-connected-sign-in) in one browser before you invite users.
 
-On a fresh MySQL volume, [mysql-grants.sql](../scripts/mysql-grants.sql) limits the application user to data operations and the schema changes needed by Flyway. Existing volumes retain their current grants. Review the grants for `chetqn_user` when adopting this configuration or adding a migration that requires new privileges.
+Caddy keeps its certificates and settings in `caddy_data` and `caddy_config`. The Java container runs as user `10001` with a read-only filesystem and a temporary `/tmp`. Production MySQL connections require TLS. For a managed database, configure a trusted certificate authority and `VERIFY_IDENTITY` with the correct database hostname.
 
-Keep request logging and token-level debug logging disabled. Never log cookies, callback queries, reset URLs, code values or request bodies. Monitor container health, disk space, certificate expiry and the sanitized mail failure events. A mail outage requires resending a code or requesting a new reset link after service recovery.
+## Activate the first admin and register apps
+
+A new production database has its own accounts. Using the same email as your local admin creates a regular user on the new site. An update that keeps the existing database also keeps its admin roles.
+
+### First admin
+
+1. Sign in on the production site. In **Security**, set up an authenticator, save the eight recovery codes and copy your production **Account ID**.
+2. On the production host, run `./scripts/admin.sh --production`. Enter that ID. The private setup key works once and expires in 10 minutes.
+3. Refresh **Security**. Select **Activate admin access**. Enter the key and a fresh authenticator code. If you signed in more than 15 minutes ago, sign in again first.
+4. Open **Admin panel**. Activation unlocks the panel for 15 minutes. Later unlocks and each admin change need a fresh authenticator code.
+
+Once an admin exists, the script stops issuing keys. To add an admin, open **Users → Manage access → Grant admin access**. The person must have an active account and an authenticator. All admins have equal access. Another admin can remove your role. You cannot remove your own role or block yourself.
+
+### Register a website
+
+Open **Admin panel → Applications → Register application**. Add only websites you trust. There is no separate consent screen before the website receives the approved account details.
+
+| Field | Example or rule |
+| --- | --- |
+| Application name | `My Blog`, up to 64 characters |
+| Website URL | `https://blog.example.com` |
+| Callback URL | `https://blog.example.com/auth/callback`. It must match the app's backend route exactly. |
+| Logo | Optional JPG, PNG or WebP. The editor crops it to a square. |
+| Scopes | Include `openid`. Add `profile` for the name and `email` for the verified email if needed. |
+
+Confirm with your authenticator. Save the client ID and the secret in the website's private backend settings. The secret appears once. Follow [Integrating a trusted app](ARCHITECTURE.md#integrating-a-trusted-app) to finish sign-in. The registry is in MySQL and is included in the database backup.
+
+### Keep admin access recoverable
+
+Keep a protected backup of the authenticator and test that you can restore it. Store recovery codes separately. A recovery code can finish account sign-in. **Admin access still needs a fresh authenticator code.**
+
+| Problem | What to do |
+| --- | --- |
+| A code fails | Check the selected account and time on the server and phone. Wait for a new code after each successful use. If many users are affected, verify the original master key. |
+| Users seem to be missing after an update | Check the Compose project, database volume and private directory before creating accounts or changing keys. |
+| An admin loses a phone | Restore the authenticator from a trusted backup. A password reset keeps the second step enabled. |
+| A second trusted admin can help | Verify the person's identity independently. The other admin can remove the affected account's admin role. The user can use one recovery code to sign in and a different proof to disable the old authenticator. Set up a replacement, save the new codes and grant admin access again. |
+| The only admin loses the authenticator and its backup | The panel has no automatic bypass. The setup script stays closed. The server operator needs to verify identity and plan recovery separately. |
 
 ## Configuration and key changes
 
-Changes to app or provider settings take effect after recreating the server. Recreate the web service when its environment or Caddy configuration changes.
+Recreate the affected service after changing its settings. For mail or provider changes, run the following command and test the changed feature.
 
 ```sh
 docker compose up -d --force-recreate --wait server
 ```
 
-Manage clients in **Admin → Applications**. Disabling a client, changing its callback or scopes, or rotating its secret invalidates its stored grants and pending authorization requests immediately. Coordinate a secret change with the relying party. Previously issued self-contained tokens may still validate offline until expiry. MySQL's password files are used at first initialization. Rotating a database password requires a coordinated MySQL account change and file update.
+Recreate `web` if its environment changes. Rebuild it if the frontend changes. Monitor disk space, certificate expiry, container health and mail delivery failures. Keep request logging and token debugging off. Never log cookies, callback queries, reset links, codes or request bodies.
 
-### Signing-key rotation
+- **App secrets.** Rotate them in **Admin panel → Applications**. Update the connected app's backend at the same time. Changing the callback, scopes, enabled status or secret clears pending requests and stored grants. Apps that validate signed tokens locally can still accept them until expiry.
+- **MySQL passwords.** The image reads the initial password files when it creates the database. Coordinate any later change to the MySQL account with the corresponding file and service updates.
+- **Master key.** Keep the existing value with its database. Signing key rotation below does not change the master key.
 
-Back up the active key securely before making changes. Generate the replacement inside the private directory. These commands show the default path and assume no rotation is in progress.
+### Rotate the signing key
+
+For a planned change, first back up the current key securely. The commands below use the default private directory. Stop if an earlier rotation is still in progress.
 
 ```sh
 (
@@ -144,11 +201,20 @@ Back up the active key securely before making changes. Generate the replacement 
 )
 ```
 
-Add `AUTH_PREVIOUS_PUBLIC_KEY=file:/run/chetqn/previous-public.pem` to `app/production.properties`. Replace `signing.pem` atomically with `signing-next.pem` in the same directory and recreate the server. Verify that JWKS includes both key IDs and new tokens use the new key. Retain the previous public key for at least the longest token lifetime plus clock skew and client cache time. Then remove the setting, recreate the server, verify discovery and retire the old public key. An actual compromise requires a separate incident response and coordinated trust changes.
+1. Add `AUTH_PREVIOUS_PUBLIC_KEY=file:/run/chetqn/previous-public.pem` to `app/production.properties` inside the private directory.
+2. Once the old private key is backed up, replace `signing.pem` with `signing-next.pem` using a rename in that same directory. Recreate `server`.
+3. Check that `/oauth2/jwks` lists both public key IDs and newly issued tokens use the new ID. Check login in the connected apps.
+4. Keep the previous public key available for at least the longest token lifetime plus clock differences and client cache time. Then remove the setting, recreate `server`, verify the public keys and retire the old public key file.
+
+If a private key may have leaked, treat it as a security incident. Coordinate removal of trust in that key with every connected app.
 
 ## Backup and recovery
 
-Use GnuPG with a verified encryption key. Keep the decryption key on a separate recovery system. Import only the verified public key on the backup host. Use its full fingerprint and a protected destination. Avoid schema changes during a dump.
+You need both **an encrypted database backup** and **a separately protected copy of the matching settings and keys**. A Git checkout alone cannot recover users.
+
+### Back up the production database
+
+On the backup host, import the verified public GPG key of the person or system that can recover the data. Keep the decryption key on a separate recovery system. Use the full verified fingerprint below. Choose a private, writable directory and avoid schema changes during the backup.
 
 ```sh
 export BACKUP_RECIPIENT='<full verified public key fingerprint>'
@@ -156,9 +222,18 @@ export BACKUP_DIR=/secure-backups/chetqn
 ./scripts/backup.sh
 ```
 
-[backup.sh](../scripts/backup.sh) writes a compressed, encrypted SQL dump. It includes schema, Flyway history, accounts, provider identities, authenticator records, recovery-code digests and registered clients. It omits live sessions, provider state, incomplete logins, verification and reset credentials, parked app requests and issued grants. Protect the archive against replacement, retain independent copies off-host and validate restore drills regularly. Protect the matching master key and private configuration separately.
+[backup.sh](../scripts/backup.sh) prints the path to a compressed, encrypted SQL archive. Protect the archive from tampering, keep independent copies off the server and test a restore regularly.
 
-Restore only a trusted archive on an isolated host with the matching private configuration and release. Ensure a unique Compose project name, isolated traffic and an empty database volume. On a recovery system with the decryption key, run
+| Included | Left out |
+| --- | --- |
+| Tables, Flyway history, accounts, roles, linked identities and registered apps | Live sessions, first admin keys, pending requests, email codes, password reset links and issued grants |
+| Authenticator records, recovery code hashes and activity history | Private settings, master key, signing key and mail credentials |
+
+### Restore on an isolated host
+
+Use a trusted archive, the matching release, the matching private settings and an empty database. Keep public traffic away. Use a new Compose project name for each recovery attempt. The recovery system needs access to the GPG decryption key.
+
+Replace the archive path below. Run the commands one at a time. **If the import fails, stop before starting the server.**
 
 ```sh
 export COMPOSE_PROJECT_NAME=chetqn-recovery
@@ -168,12 +243,14 @@ docker compose up -d --build --wait server
 docker compose exec -T server wget -qO- http://127.0.0.1:8080/actuator/health
 ```
 
-Replace the archive placeholder with the actual filename. [restore.sh](../scripts/restore.sh) checks the encrypted and compressed stream first. It refuses a running server or a database that contains tables. A failed SQL import can leave a partial database. Retry in a fresh isolated project.
+[restore.sh](../scripts/restore.sh) refuses to import while the server is running or the destination has tables. It checks decryption and compression before the import. A failed import can leave some tables behind. Retry with a fresh isolated project.
 
-Check account counts, migration checksums, client settings, signing keys and sample logins before switching traffic. Users must sign in again. A historical snapshot may contain subsequently changed passwords or previously consumed recovery codes. Reconcile security changes after the backup time before reopening access. Confirm notification delivery in a controlled environment. Keep the old installation isolated for rollback.
+Before switching traffic, verify the account counts, migration checksums, app settings, signing keys and test logins. Check mail in a controlled environment. Users will need to sign in again. A backup can bring back old passwords, revoked roles or used recovery codes. Review all security changes since the backup and apply them again where needed.
 
 ## Release and rollback
 
-Record the release, image IDs, config version and backup location. Build the replacement, verify the migrations against a restored copy and take a fresh encrypted backup before cutover. Use `docker compose up -d --build --wait` to apply an approved release. Recheck the issuer, health and end-to-end login.
+Record the release, image IDs, settings version and backup location. Test the new release and migrations on a restored copy. Take a fresh encrypted backup before changing the live site.
 
-For a compatible schema, redeploy the previous image pair and its matching configuration. For an incompatible migration, restore the prior release into a separate empty database and reconcile writes made since the snapshot before switching traffic. Never edit applied Flyway migrations or remove the active data volume to roll back.
+For an approved update, run `docker compose up -d --build --wait` from the release folder. Repeat the [launch checks](#launch-and-verify). Keep the old installation isolated until the new one is verified.
+
+If the old release supports the current database schema, restore its images and matching settings. Otherwise, restore the earlier release and backup into a separate empty database. Review changes made since the backup before switching traffic back. Keep the live volume intact.

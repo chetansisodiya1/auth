@@ -1,97 +1,177 @@
-# Chetqn Auth architecture
+# How Chetqn Auth works
 
-Chetqn Auth has two roles. It is a client of Google and GitHub for social login. It is also the OpenID Connect issuer for a private list of trusted applications. Email and password sign-in reaches the same central session as social sign-in.
+Chetqn Auth tells a website **who signed in**. The website decides what that person can do. An admin in Chetqn Auth gets no automatic admin rights in another app.
 
-## Components
+[Sign-in flow](#a-connected-sign-in) · [Connect a website](#integrating-a-trusted-app) · [Link accounts](#link-a-sign-in-method) · [Admin access](#admin-access) · [Code map](#where-the-code-runs) · [Time limits](#storage-and-expiry)
 
-- [React](../frontend/src/app.tsx) renders sign-in, verification and account settings. It sends same-origin JSON and the latest CSRF token. Provider credentials, client secrets and OAuth tokens stay on servers.
-- [Spring Boot](../server/src/main/java/me/chetqn/auth/) owns the account, policy, authorization and session lifecycle. Controllers delegate to services. Spring Data JPA manages account records. Transactional JDBC handles challenges, atomic consumption and protocol storage.
-- [MySQL](../server/src/main/resources/db/migration/) stores persistent identity, authorization and session data. Flyway runs migrations at startup. Hibernate validates the mapped schema.
-- [Caddy](../Caddyfile) serves the React build and routes protocol and API requests to Spring Boot on the same HTTPS origin. Vite performs this proxy role in development.
+## One account, two kinds of connection
 
-The server uses three ordered security chains.
+| What you want | Where to start | What happens |
+| --- | --- | --- |
+| Manage your account | **Sign in → Dashboard** | You can edit your profile or open **Security**. |
+| Use another way to sign in to the same account | **Security → Connected accounts** | You prove you control the Google or GitHub account and confirm the link. |
+| Use Chetqn Auth on a website you run | **Admin panel → Applications** | You register the website. Its backend can then ask Chetqn Auth to sign people in. |
 
-| Order | Paths and responsibility |
-| --- | --- |
-| 1 | [AuthorizationServerConfig](../server/src/main/java/me/chetqn/auth/config/AuthorizationServerConfig.java) handles the issuer endpoints, OIDC discovery, JWKS and UserInfo. Only UserInfo consumes bearer authentication. |
-| 2 | [OAuthClientConfig](../server/src/main/java/me/chetqn/auth/config/OAuthClientConfig.java) handles provider redirects and callbacks. Its upstream authentication is request-scoped. Provider access tokens are discarded after the profile lookup. |
-| 3 | [SecurityConfig](../server/src/main/java/me/chetqn/auth/config/SecurityConfig.java) handles the [JSON contract](../frontend/API.md), central session checks, CSRF, the continuation endpoint and internal health checks. Other requests are denied by default. |
+Google and GitHub are **providers**. They tell Chetqn Auth who signed in. When a website asks Chetqn Auth to confirm a user's identity, the website is a **client** and Chetqn Auth is the **issuer**. Its URL identifies it to the client.
 
 ## A connected sign-in
 
-1. An app backend creates high-entropy state, nonce and PKCE verifier values and saves them in its own short-lived, browser-bound login transaction. It redirects the browser to the issuer's `/oauth2/authorize` endpoint.
-2. [RequestGuard](../server/src/main/java/me/chetqn/auth/security/RequestGuard.java) and Spring validate the registered client, exact callback, requested scopes, authorization code response type and S256 challenge. With a valid central session, Spring can immediately return a code. A guest with `prompt=none` receives `login_required` at the validated callback.
-3. For interactive sign-in, [AuthorizationService](../server/src/main/java/me/chetqn/auth/service/AuthorizationService.java) saves the original query in MySQL with a browser binding and a ten-minute lifetime. React receives an opaque `flow` handle. It sends `X-Auth-Flow` to get trusted application metadata for the current tab. No arbitrary return URL passes through the UI.
-4. The user signs in with email, Google or GitHub. Registration requires email verification. A configured authenticator requires a TOTP or unused recovery code. Before the final challenge succeeds, there is no authenticated central principal, account access or authorization code.
-5. [SessionService](../server/src/main/java/me/chetqn/auth/service/SessionService.java) rotates the session ID, replaces the CSRF token and stores the account ID, security version, sign-in time and a short device description. A direct sign-in opens `/dashboard`. A connected sign-in resumes `/oauth2/continue?flow=…`.
-6. The server checks the browser binding and atomically consumes the handle. The browser returns to the saved authorization request for fresh validation. The issuer redirects to the registered callback with `code` and the app's original `state`.
-7. The app checks state before sending the code, original redirect URI and verifier to `/oauth2/token` with HTTP Basic client authentication. [CodeExchangeProvider](../server/src/main/java/me/chetqn/auth/security/CodeExchangeProvider.java) locks the authorization row during Spring's code exchange. Two concurrent redemptions cannot both succeed.
-8. The app verifies the ID token and creates its own local session. A second app obtains a different code and its own session while the central session remains valid.
+Imagine you run two websites, Blog and Calendar. Both have their own registration and backend. A reader opens Blog for the first time.
 
-The app transaction and upstream Google or GitHub transaction have independent state. [ProviderRequests](../server/src/main/java/me/chetqn/auth/security/ProviderRequests.java) keeps up to eight expiring provider requests per session, each with its own app handle. Authentication is shared by tabs in one browser session. The pending authorization requests stay separate. There is one active email or second-factor challenge per browser session.
+1. **Blog starts the request.** The reader clicks **Sign in with Chetqn**. Blog saves a short-lived login request and sends the browser to `/oauth2/authorize`.
+2. **Chetqn Auth checks Blog.** It checks the client ID, the return address (callback) and the requested account details. If the reader already has a valid central session in this browser, the flow goes straight to step 4.
+3. **The reader signs in.** The page shows Blog's registered name. The reader uses email, Google or GitHub. A new email account needs a verification code. If two-step verification is on, the reader also needs an authenticator or a recovery code.
+4. **The browser returns to Blog.** Chetqn Auth sends a short-lived authorization code to Blog's exact callback URL. Blog checks that the response belongs to the request it started.
+5. **Blog finishes sign-in.** Its backend exchanges the code for tokens, checks the signed identity token and starts a Blog session. The reader can now use Blog.
+6. **The reader opens Calendar.** Calendar starts its own request. While the central session is valid, Chetqn Auth can return a new code without asking the reader to sign in again. Calendar creates its own session.
+
+This is **single sign-on (SSO)**. With a separate host for each site, only Chetqn Auth receives its central session cookie. Blog and Calendar each set their own cookie. A new browser or private window usually needs a fresh sign-in.
+
+**Sign out everywhere** ends the user's Chetqn Auth sessions. Blog and Calendar may keep the reader signed in until their own sessions end. A signed token that an app checks locally can remain valid until it expires.
+
+### How the server remembers the right website
+
+[RequestGuard](../server/src/main/java/me/chetqn/auth/security/RequestGuard.java) checks the request before the server uses a callback. For a guest, [AuthorizationService](../server/src/main/java/me/chetqn/auth/service/AuthorizationService.java) saves the request in MySQL for 10 minutes and ties it to that browser session.
+
+The browser gets a random reference in `/sign-in?flow=…`. React sends it in `X-Auth-Flow` to load the approved app name and logo. After sign-in, `/oauth2/continue?flow=…` uses the reference once. The server checks the saved request again before sending the code. The page cannot choose a different callback.
+
+Two tabs can have different app requests. [ProviderRequests](../server/src/main/java/me/chetqn/auth/security/ProviderRequests.java) keeps up to eight pending Google or GitHub requests per session and remembers which app each one belongs to. Tabs share the signed-in account. Only one email or two-step verification challenge can be active in a browser session at a time.
 
 ## Integrating a trusted app
 
-Register the backend from **Admin → Applications** in the dashboard. See [the deployment guide](DEPLOYMENT.md#activate-the-first-admin-and-register-apps). Client IDs and hashed secrets live in MySQL. [Notes and Links](../samples/apps.mjs) remain optional loopback examples after you register their callbacks and copy the generated credentials into `.local/dev.env`. The samples keep their own sessions in memory and are for development only.
+Use a maintained **OpenID Connect (OIDC)** library on your app's backend. OIDC is the sign-in standard that tells the app how to request and check a user's identity. This server supports the authorization code flow for trusted apps that can keep a secret.
 
-Use a maintained OIDC client library. Configure the issuer explicitly. Resolve discovery from `/.well-known/openid-configuration` and require an exact issuer match. The app backend should make the token and UserInfo requests. Keep secrets, verifier and tokens out of React, local storage and URLs.
+### 1. Register the app
 
-| Authorization parameter | Value |
+In **Admin panel → Applications → Register application**, enter a name, the website URL and an exact callback such as `https://blog.example.com/auth/callback`. The callback must be a route your backend handles. A **scope** tells the server which details the app needs. Choose only the scopes you need.
+
+| Scope | What the app receives |
 | --- | --- |
-| `client_id`, `redirect_uri` | Registered ID and exact callback including port, path and any query |
+| `openid` | Required. The identity token includes a stable user ID called `sub`. |
+| `profile` | The user's display name in `name`. |
+| `email` | The email address and `email_verified`. |
+
+Save the client ID and client secret in the app's private server settings. You can view the secret only when you create or replace it. Each app needs its own registration. See [local examples](LOCAL.md#register-an-application) and [production setup](DEPLOYMENT.md#activate-the-first-admin-and-register-apps).
+
+### 2. Configure the OIDC library
+
+Set the issuer explicitly. Use `http://localhost:5173` for the default local setup or the exact HTTPS origin in production. The library should read `/.well-known/openid-configuration` from that origin and check that the returned `issuer` matches exactly.
+
+| Setting | Value |
+| --- | --- |
+| Grant type | `authorization_code` |
+| Client authentication | `client_secret_basic` (HTTP Basic) |
+| Proof Key for Code Exchange (PKCE) | Required with `S256` |
+| ID token signature | `ES256` |
+| Redirect URI | The exact registered callback, including the port, path, trailing slash and any query |
+
+Keep the client secret, PKCE verifier and tokens on the backend. Give the browser a secure session cookie. Keep credentials out of React, browser storage, URLs and logs.
+
+### 3. Start a login
+
+For each attempt, generate independent random values for `state`, `nonce` and a PKCE verifier. Save them together on the app's backend for that browser. The library should send the browser to `GET /oauth2/authorize` with these parameters.
+
+| Parameter | Value or purpose |
+| --- | --- |
+| `client_id` and `redirect_uri` | The app's ID and registered callback. |
 | `response_type` | `code` |
-| `scope` | Space-separated subset of the app's allowlist, always including `openid` |
-| `state`, `nonce` | Independent random values, unique for each attempt |
-| `code_challenge_method`, `code_challenge` | `S256` and unpadded base64url of SHA-256 over the ASCII verifier |
-| `prompt` | Optional `none` for a silent attempt |
+| `scope` | Space-separated approved scopes. Include `openid`. |
+| `state` | Lets the app match the callback to this browser's request. |
+| `nonce` | Lets the app match the ID token to this sign-in. |
+| `code_challenge_method` | `S256` |
+| `code_challenge` | The SHA-256 hash of the ASCII verifier, encoded as base64url without padding. |
+| `prompt` | Optional. Use `none` to check for an existing login without showing a form. |
 
-Check the ES256 signature using the issuer's JWKS. Validate issuer, audience, expiry, issued-at time, nonce and authorized party when present. Use the pair `(iss, sub)` as the stable account identifier. An email address can change. Check that UserInfo returns the same `sub` as the ID token. Only `profile` releases `name` and only `email` releases `email` and `email_verified`. Apps decide their own permissions.
+Each parameter may appear once. Extra parameters and query strings over 4,096 characters are rejected. If `prompt=none` returns `login_required` at a valid callback, let the user start an interactive sign-in without `prompt`.
 
-The issuer publishes `/oauth2/jwks`, `/userinfo`, `/oauth2/introspect` and `/oauth2/revoke` in discovery. Tokens expire after 15 minutes. The only registered grant is authorization code. There are no refresh tokens, third-party consent screens or public client registrations.
+### 4. Handle the callback
 
-## Account policy
+1. Check `state` against the saved request before processing a code or an error. Reject missing, expired or reused requests.
+2. Send a form-encoded `POST /oauth2/token` from the backend. Authenticate with HTTP Basic using the client ID and secret. Send `grant_type=authorization_code`, `code`, the original `redirect_uri` and `code_verifier`. [CodeExchangeProvider](../server/src/main/java/me/chetqn/auth/security/CodeExchangeProvider.java) ensures that only one exchange can succeed for the same code.
+3. Check the ID token's ES256 signature using the public keys at `/oauth2/jwks`. Validate the issuer, audience, issue time, expiry, nonce and authorized party (`azp`) when present.
+4. Use **`(iss, sub)`** as the app's user key. Together they identify the issuer and the account. Email addresses can change.
+5. If the app needs `/userinfo`, send the access token as a bearer token from the backend. Check that the returned `sub` matches the ID token.
+6. Create the app's own session. Redirect to a clean page so the callback code stays out of later requests.
 
-- Passwords use Argon2id with a 16-byte salt, 19 MiB of memory, two iterations and parallelism one. New passwords contain 12–128 characters. Each trusted client has a separate hashed secret.
-- Pending email registrations live outside the user table. Email codes and reset tokens are keyed digests. Only a verified address creates an account. Password reset responses do not reveal whether the address exists.
-- Google requires a verified OIDC email. GitHub requires the verified primary address from its email API. The server identifies a returning user by provider and stable subject. A new subject with an existing email sends the guest back to the original sign-in method. The user can then [link the provider](#link-a-sign-in-method).
-- Authenticator enrollment and setting the first password require a recent login. Changing an existing password requires the current password. Disabling the authenticator and replacing recovery codes require a fresh factor proof.
-- TOTP uses six digits, 30-second periods and one step of clock skew in either direction. The last accepted step prevents replay. Secrets use AES-256-GCM with account-specific associated data. Eight single-use recovery codes are shown at enrollment or regeneration. Only their keyed digests persist.
-- A password change or authenticator change invalidates other central sessions. Reset and sign-out everywhere end all central sessions. Account security versions also invalidate outstanding factor challenges. Independent app sessions and already issued tokens have their own lifetimes.
-- The server checks avatar size and JPEG dimensions before full decoding, then re-encodes the 256 × 256 pixels. The JSON body limit is 240,000 bytes. Caddy applies an additional size bound at the edge.
+The discovery document also lists `/oauth2/introspect` and `/oauth2/revoke`. This setup has no refresh tokens, public app registration or separate consent page. Register only apps you trust with the approved details.
 
 ## Link a sign-in method
 
-1. Sign in to the existing account and complete any required second factor. **Security → Connected accounts** shows the enabled providers and their link status.
-2. [ProviderLinkService](../server/src/main/java/me/chetqn/auth/service/ProviderLinkService.java) requires a recent login and a CSRF-protected POST. [ProviderRequests](../server/src/main/java/me/chetqn/auth/security/ProviderRequests.java) binds the provider state to this browser session, account ID, security version and sign-in time. Starting a new link replaces the previous attempt. A guest login request cannot become a link.
-3. Spring validates the OAuth response, including state, PKCE and the Google OIDC nonce. [SocialLoginService](../server/src/main/java/me/chetqn/auth/service/SocialLoginService.java) checks the verified address against the account email after trimming and lowercasing. A provider callback can stage a review in the session. It cannot create a user, switch the current account or approve the link.
-4. **Confirm link** submits a one-time review token with the current CSRF token. Cancellation discards the review. On approval the server locks the existing user row, rechecks the identity binding and inserts one row in `social_accounts`. Unique keys on `(provider, subject)` and `(user_id, provider)` prevent reassignment or replacement. The account ID, OIDC subject, profile, password and second factor stay unchanged.
-5. Approval increments the security version, revokes other central sessions and rotates the current session ID and CSRF token. New logins through either provider still require the configured second factor. Existing sessions at connected apps follow their own lifetimes.
+Suppose you used Google first. Later you choose GitHub with the same email. Chetqn Auth asks you to use your original method. A matching email alone does not prove you control the existing account.
 
-## Administration and application registry
+1. Sign in with Google and complete two-step verification if it is on. Open **Security → Connected accounts → Link GitHub**.
+2. [ProviderLinkService](../server/src/main/java/me/chetqn/auth/service/ProviderLinkService.java) checks that you signed in recently. It ties the request to your account, session and sign-in time. Starting another link replaces the first attempt.
+3. [SocialLoginService](../server/src/main/java/me/chetqn/auth/service/SocialLoginService.java) checks the verified address. GitHub must return the verified primary email. Google must confirm the email is verified. The server trims spaces and compares the addresses in lowercase.
+4. Review the result. **Cancel** leaves the account as it was. **Confirm link** sends a one-time review token. The server checks the account again and saves the new method in `social_accounts`.
 
-- The [V5 migration](../server/src/main/resources/db/migration/V5__admin_and_user_roles.sql) enforces two roles. New accounts start as `USER`. All existing administrators become `ADMIN` and must sign in again. Admins must stay enabled. The account ID is stable across email, Google and GitHub login.
-- With zero admins, [admin.sh](../scripts/admin.sh) nominates one enabled user with an authenticator. MySQL stores a single SHA-256 digest in `admin_setup`, bound to the account ID for ten minutes. A new nomination replaces the last. [AdminAccess](../server/src/main/java/me/chetqn/auth/service/AdminAccess.java) locks and validates that row, checks for an existing admin again and requires a recent login, the one-time key and a fresh TOTP. Activation removes the proof and revokes other sessions. The script stops issuing keys once an admin exists.
-- All admins have identical permissions. Every `/api/admin` request checks the enabled account, `ADMIN` role, authenticator, security version and a session unlock bound to the current login for 15 minutes. Each mutation locks and rechecks the acting account and requires a fresh TOTP. Recovery codes work for sign-in only, never for admin approval.
-- [AdminUsers](../server/src/main/java/me/chetqn/auth/service/AdminUsers.java) permits granting access only to active users with an authenticator. Any admin can demote another admin. Self-demotion and self-blocking are forbidden. A target admin must be demoted before blocking. Account-level changes invalidate the target’s central sessions, pending authentication challenges and stored OAuth grants. A single-session revoke only ends that browser session.
-- Applications created in the dashboard are written to `managed_applications` and Spring's `oauth2_registered_client`. [ClientRegistry](../server/src/main/java/me/chetqn/auth/service/ClientRegistry.java) resolves only clients with `enabled = 1`. Editing the callback or scopes, rotating the secret and changing the enabled status clear pending authorization requests and stored grants for that client. Secrets are hashed and returned only once at creation or rotation. Revision numbers make concurrent edits fail with `409`.
-- [ActivityService](../server/src/main/java/me/chetqn/auth/service/ActivityService.java) records sign-in and administrative events in `activity_events`. The dashboard filters and paginates them and joins actor and target emails. Mail credentials and provider secrets stay in server environment files; the settings page only reports whether they are configured.
+The same provider identity can belong to only one account. Each account can have one identity per provider. Linking keeps the account ID, role, profile, password and authenticator. It ends other central sessions and renews the current one. Future sign-ins use the provider's stable ID and still require any configured second step.
+
+## Account protection
+
+- **Email sign-up.** A request stays in `email_verifications` until the correct code arrives. Only then does the server create a row in `users`. A resend replaces the previous code.
+- **Passwords.** A new password needs 12–128 characters. The server uses Argon2id with a 16-byte salt, 19 MiB of memory, two passes and one lane. A first password needs a recent sign-in. A change needs the current password.
+- **Recovery.** A password reset request gives the same response for known and unknown addresses. A successful reset ends all central sessions and leaves two-step verification in place. The database stores protected hashes of email codes, reset links and recovery codes.
+- **Authenticator.** Setup needs a recent sign-in. The six-digit time-based one-time password (TOTP) changes every 30 seconds. The server allows one time step of clock difference either way and remembers the last accepted step to prevent reuse. [Secrets](../server/src/main/java/me/chetqn/auth/security/Secrets.java) encrypts each authenticator secret with AES-256-GCM and binds it to its account.
+- **Recovery codes.** The user sees eight single-use codes at setup or replacement. A new set invalidates the old one. Disabling the authenticator or replacing codes needs fresh proof.
+- **Sessions.** [SessionService](../server/src/main/java/me/chetqn/auth/service/SessionService.java) changes the session ID and CSRF token at sign-in. The session records the account ID, a security version, the sign-in time and a short device description. A password or authenticator change ends other sessions. A new security version also invalidates unfinished second steps.
+- **Photos and logos.** The server checks the size and dimensions of each JPEG, decodes it and encodes it again at 256 × 256 pixels. It limits JSON bodies to 240,000 bytes. Caddy also limits incoming requests.
+
+## Admin access
+
+Every new account starts as `USER`. With no admins in the database, a server operator can run [admin.sh](../scripts/admin.sh) for an active account with an authenticator. The database holds a hash of one setup key for that account. Requesting another key replaces the first.
+
+[AdminAccess](../server/src/main/java/me/chetqn/auth/service/AdminAccess.java) checks the key, a recent login and a fresh authenticator code. It checks again that no admin exists, sets the account's role to `ADMIN` and removes the setup key. See [first admin setup](LOCAL.md#first-admin-on-an-empty-installation).
+
+- Every admin has the same permissions. Each admin request checks the account status, role, authenticator, security version and panel unlock. Each change needs a fresh authenticator code. Recovery codes cannot unlock the panel or approve a change.
+- [AdminUsers](../server/src/main/java/me/chetqn/auth/service/AdminUsers.java) allows an admin to promote another active user with an authenticator. Admins can remove another admin's role. They cannot block themselves or remove their own role. An admin must become a regular user before being blocked.
+- Changing another user's access or signing that user out ends their central sessions and clears pending login challenges and saved app grants. Revoking a single session ends only that session.
+- [ClientRegistry](../server/src/main/java/me/chetqn/auth/service/ClientRegistry.java) accepts only enabled apps registered in the admin panel. Changing the callback, scopes, status or secret clears pending requests and stored grants for that app. A grant records the access the server gave the app.
+- [ApplicationService](../server/src/main/java/me/chetqn/auth/service/ApplicationService.java) stores a hash of each client secret. It returns the secret once when created or replaced. A revision number prevents one admin from overwriting another's changes. A stale edit returns `409`.
+
+## Where the code runs
+
+| Component | Job |
+| --- | --- |
+| [React](../frontend/src/app.tsx) | Shows the pages and sends requests to the [browser API](../frontend/API.md) on the same site. It sends the latest CSRF token with each form. |
+| [Vite](../frontend/vite.config.ts) or [Caddy](../Caddyfile) | Serves React and forwards API and sign-in requests to Spring Boot. Vite runs locally and Caddy serves HTTPS in production. |
+| [Spring Boot](../server/src/main/java/me/chetqn/auth/) | Controllers receive requests. Services check permissions, send email, update accounts and run the sign-in flow. |
+| [MySQL](../server/src/main/resources/db/migration/) | Stores accounts, sessions, registered apps and short-lived login data. Spring Data JPA handles account records. JDBC handles direct SQL, including one-time use of codes. |
+
+Spring Security checks three groups of requests in order. The first matching group handles the request.
+
+| Order | Rules |
+| --- | --- |
+| 1. [Authorization server](../server/src/main/java/me/chetqn/auth/config/AuthorizationServerConfig.java) | Handles OIDC discovery, authorization, tokens, public keys and UserInfo. Only UserInfo accepts a bearer token as the user's login. |
+| 2. [Google and GitHub](../server/src/main/java/me/chetqn/auth/config/OAuthClientConfig.java) | Handles provider redirects and callbacks. It discards provider tokens after looking up the profile. A required second step must finish before the central login starts. |
+| 3. [Account and admin API](../server/src/main/java/me/chetqn/auth/config/SecurityConfig.java) | Checks session access and CSRF, resumes app sign-in and allows internal health checks. It denies other requests by default. |
 
 ## Storage and expiry
 
-| Data | Default |
+| Item | Default limit |
 | --- | --- |
-| Email code | 10 minutes, 30-second resend delay, six attempts |
-| Password reset | One current link per user, 15 minutes |
-| Login challenge, TOTP enrollment, provider state and app flow | 10 minutes each |
-| Provider link review | Up to 10 minutes, limited by the recent sign-in window |
-| Recent sign-in window | 15 minutes |
-| Admin elevation | 15 minutes, rechecked on every admin request |
-| Authorization code | 2 minutes, single use |
-| Access and ID tokens | 15 minutes |
-| Central session | 24 hours idle, seven days absolute from successful sign-in |
+| Email code | 10 minutes and six attempts. Wait 30 seconds before a resend. |
+| Password reset link | 15 minutes. Only the newest link works, once. |
+| Two-step sign-in | 10 minutes and six attempts |
+| Authenticator setup, provider request or connected app request | 10 minutes each |
+| First admin setup key | 10 minutes, single use |
+| Provider link review | Up to 10 minutes, ending sooner if the sign-in is no longer recent |
+| Recent sign-in | 15 minutes from sign-in |
+| Admin panel | 15 minutes from unlock |
+| App authorization code | 2 minutes, single use |
+| Access token and ID token | 15 minutes |
+| Central session | 24 hours of inactivity or 7 days from sign-in, whichever comes first |
+| Activity events | About 90 days |
 
-[Application properties](../server/src/main/resources/application.properties) define these lifetimes. The persistence model uses InnoDB, utf8mb4, case-sensitive opaque values and UTC. Spring Session JDBC cleans up expired sessions. [ExpiryCleanup](../server/src/main/java/me/chetqn/auth/service/ExpiryCleanup.java) removes expired challenges and grants every ten minutes. Validation checks expiry at use time.
+[Application settings](../server/src/main/resources/application.properties) define most time limits. The server checks expiry when a value is used. [ExpiryCleanup](../server/src/main/java/me/chetqn/auth/service/ExpiryCleanup.java) runs about every 10 minutes. Spring Session separately removes expired sessions.
 
-Migrations V1 through V4 cover accounts and challenges, Spring Session, the Spring Authorization Server schema and the managed application registry. V5 replaces the original role constraints, invalidates old setup keys and renames the setup table. Preserve the checksums of every migration already applied. Pending browser requests, sessions, roles and signing keys survive an ordinary restart. Treat the database as sensitive. Spring's authorization and session tables hold live credentials and serialized state. [Backups](DEPLOYMENT.md#backup-and-recovery) exclude transient rows.
+### Restarts and backups
 
-The target is a single Spring Boot instance. Bucket4j uses bounded in-memory rate limits keyed by digest, including per-address and per-account checks. Limits reset on restart. [EmailService](../server/src/main/java/me/chetqn/auth/service/EmailService.java) submits mail to a bounded local executor after commit. [Templates](../server/src/main/resources/templates/) supply HTML and plain text alternatives with a CID-embedded monogram, a configured expiry and no remote images. The verification code stays out of the subject and the API. Only the email challenge includes the resend and expiry timestamps. A delivery failure requires a resend. Horizontal scaling would require coordinated limits and mail delivery. Health checks exclude SMTP, so verify delivery separately.
+On startup, Flyway applies new [database migrations](../server/src/main/resources/db/migration/) and Hibernate checks the mapped tables. Keep applied migrations unchanged. MySQL uses InnoDB, `utf8mb4`, UTC times and case-sensitive identifiers. See the [table guide in Hinglish](GUIDE-HINGLISH.md#mysql-ki-17-tables).
+
+With the same database and keys, accounts, app registrations and unexpired sessions can survive a server restart. The session and authorization tables contain sensitive data. A [backup restore](DEPLOYMENT.md#backup-and-recovery) skips temporary login data, so users sign in again.
+
+### Operating limits
+
+The default setup runs one Java server. Bucket4j tracks request limits in memory. Limits reset when the server restarts. [EmailService](../server/src/main/java/me/chetqn/auth/service/EmailService.java) queues messages after the database saves the change. The [templates](../server/src/main/resources/templates/) provide HTML and plain text, with the logo inside the email.
+
+The queue lives in memory. After a mail failure, request a new code or reset link. A healthy server can still have a mail problem. Check delivery separately. Before running several servers, plan how they will share rate limits and handle mail delivery.

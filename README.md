@@ -1,71 +1,78 @@
 # Chetqn Auth
 
-One account and a central sign-in for trusted @chetqn apps. The React UI manages sign-in, profile, security settings and the admin panel. Spring Boot handles accounts, email verification, social login, OpenID Connect and application registration. MySQL stores accounts, sessions, authorization requests and the managed application registry.
+Chetqn Auth lets people use one account across your apps. They can sign in with email, Google or GitHub, manage their profile and turn on two-step verification.
+
+For example, someone who signs in to your blog can open your calendar in the same browser without entering their password again. Each app gets its own session and decides what that person can do. This is **single sign-on (SSO)**.
+
+[Run locally](#run-locally) · [First admin](#activate-the-first-admin) · [Connect an app](#register-an-application) · [Deploy](docs/DEPLOYMENT.md) · [Hinglish guide](docs/GUIDE-HINGLISH.md)
 
 ## Run locally
 
-[Hinglish startup instructions](docs/GUIDE-HINGLISH.md#intellij-se-khud-start-karna) · [IntelliJ database setup](docs/GUIDE-HINGLISH.md#intellij-mein-mysql-connect-karo) · [Connection troubleshooting](docs/GUIDE-HINGLISH.md#test-connection-fail-ho-to)
+You can try email sign-in without a domain, a real inbox or any Google or GitHub keys.
 
-From this directory, with JDK 25, Node.js 24 or 26, npm, OpenSSL, curl and Docker Compose v2 installed, run
+**Already using this project?** Start in your usual folder. If you cloned the code again on the same computer, [restore your local settings and keys](docs/LOCAL.md#local-secrets-and-data) before you start. Docker can still have your earlier database.
+
+1. Install JDK 25, Node.js 24 or 26 with npm, Bash, curl, OpenSSL and Docker with Compose v2.
+2. Start Docker. Open a terminal in the folder that contains `frontend/`, `server/` and `scripts/`.
+3. Run the launcher and leave the terminal open.
 
 ```sh
 ./scripts/dev.sh
 ```
 
-Start Docker Desktop first on macOS. The first run generates development keys, installs missing Node dependencies, builds with the Maven wrapper and starts the services below.
+The first run creates local keys, starts MySQL and Mailpit, installs frontend packages and builds the Java server. Wait for `Sign in at http://localhost:5173`.
 
-| Service | Local address |
-| --- | --- |
-| Chetqn Auth | [localhost:5173](http://localhost:5173) |
-| Admin panel | [localhost:5173/admin](http://localhost:5173/admin) after admin activation |
-| Test inbox | [127.0.0.1:8025](http://127.0.0.1:8025) |
-| Backend health | [127.0.0.1:8080/actuator/health](http://127.0.0.1:8080/actuator/health) |
-| MySQL and local SMTP | `127.0.0.1:3307` and `127.0.0.1:1025` |
+### Try your first sign-in
 
-### Activate the first admin
+1. Open [Sign in](http://localhost:5173/sign-in) and select **Create an account**.
+2. Enter a name, a test address such as `alex@example.com` and a unique test password of 12–128 characters. If you set up real email delivery, use an address you control.
+3. Open [Mailpit](http://127.0.0.1:8025), the local test inbox. Enter the six-digit code on the verification page. If you configured Gmail, check the recipient's real inbox instead.
+4. The [dashboard](http://localhost:5173/dashboard) shows your profile. Open [Security](http://localhost:5173/security) to manage sign-in methods and two-step verification.
 
-Chetqn Auth has two roles. Everyone starts as `USER`. Every `ADMIN` has the same permissions. Access is attached to the account ID in MySQL, independent of email address or sign-in method.
+Press **Ctrl+C** to stop React and Spring Boot. MySQL and Mailpit stay available. See [start and stop](docs/LOCAL.md#start-and-stop) for the other commands.
 
-For a new database with no admin yet, follow these steps.
+> Keep `.local/` private. Back up the keys separately from the database. A Git clone includes the code and database setup scripts. It does not include your users, provider credentials or signing keys.
 
-1. Sign in, open **Security**, set up an authenticator, store the recovery codes privately and copy your Account ID.
-2. Run `./scripts/admin.sh` on the local server. Enter the Account ID. Keep the ten-minute, single-use key private.
-3. Refresh **Security** and choose **Activate admin access**. Enter the key and a fresh authenticator code.
-4. Open **Admin panel**. Activation unlocks it for 15 minutes. Use a fresh authenticator code on later visits. **Lock** ends this access sooner.
+## Activate the first admin
 
-Once an admin exists, the script closes. An admin can [grant or remove admin access](docs/LOCAL.md#give-another-account-admin-access) in **Admin → Users**. Grant access only to trusted people. They can remove your access too.
+Every account starts as `USER`. An operator with access to the server can set up the first `ADMIN` when the database has no admins.
 
-Upgrading a V4 database preserves accounts and gives all existing administrators the same role. Sign in again after upgrading. See [existing database privileges](docs/DEPLOYMENT.md#upgrade-an-existing-database) before upgrading a restricted MySQL account.
+1. In **Security**, set up an authenticator, save the eight recovery codes and copy your **Account ID**.
+2. From a second terminal in the project folder, run `./scripts/admin.sh`. Enter that ID and keep the one-time key private.
+3. Refresh **Security**. Select **Activate admin access** and enter the key and a fresh authenticator code. The key expires in 10 minutes.
+4. Open the [Admin panel](http://localhost:5173/admin) to manage users, apps and sessions and review recent activity. The panel stays unlocked for 15 minutes.
 
-### Register an application
+If an admin already exists, use [Admin panel → Users](docs/LOCAL.md#give-another-account-admin-access). All admins have equal access. For a new production database, follow the [production steps](docs/DEPLOYMENT.md#activate-the-first-admin-and-register-apps).
 
-Open **Admin → Applications → Register application** and add the application name, website URL, exact callback URL, optional square logo and scopes. The server generates the Client ID and Client Secret. The secret is shown only once, so save it in the application's private server configuration. Configure the app with the issuer `http://localhost:5173`, its Client ID and secret, and the same callback URL. Rotating the secret or disabling the application immediately invalidates old credentials and pending sign-in requests.
+## Register an application
 
-Direct sign-in ends at the account dashboard. Email works locally through Mailpit. To send real emails, add your Gmail address and 16-character Google App Password to `.local/mail.env` as described in [Local development](docs/LOCAL.md#email-delivery). Google and GitHub need their own credentials. See [Local development](docs/LOCAL.md) for callback URLs, optional sample apps, existing MySQL setup, restarts and troubleshooting.
+**To use Google or GitHub to sign in**, [configure the provider](docs/LOCAL.md#google-and-github). If you already have an account, [link the other method](docs/LOCAL.md#use-google-and-github-with-one-account) under **Security**.
 
-To [use Google and GitHub with one account](docs/LOCAL.md#use-google-and-github-with-one-account), sign in with the original method, then open **Security → Connected accounts**. Verify the new provider and confirm the link. Matching email addresses alone never grant access to an existing account.
+**To add sign-in to your own website**, open **Admin panel → Applications → Register application**. Enter the website and its exact callback URL. The callback is where your app receives the login result. Save the client secret when it appears. Your app's backend needs it to finish sign-in.
+
+Registration gives your app credentials. Follow the [OpenID Connect guide](docs/ARCHITECTURE.md#integrating-a-trusted-app) to add the sign-in button and callback to your app.
 
 ## Verify
 
-Install the browser binaries once after the first local startup. Run the isolated suite from the project root.
+Run these commands from the project folder. The first command installs the frontend packages and test browsers. You can skip it if they are already installed.
 
 ```sh
-(cd frontend && npx playwright install chromium --only-shell && npx playwright install webkit)
+(cd frontend && npm ci && npx playwright install chromium --only-shell && npx playwright install webkit)
 ./scripts/check.sh
 ```
 
-The default `./scripts/check.sh` runs Java unit tests and MySQL integration tests in a disposable Testcontainers database, then frontend lint, unit tests, TypeScript, a production build and fixture-based browser tests. `./scripts/check.sh --live` adds Chromium and WebKit against the running backend, Mailpit and sample apps. Use a disposable development database with Gmail disabled for this mode. Register the Notes and Links callbacks from the admin panel and start the samples as described in [Local development](docs/LOCAL.md#optional-sample-apps) before running it. The live suite creates test accounts in the local development database. Provider integration tests use loopback Google and GitHub fixtures. Live provider verification requires real registrations.
+The checks use a temporary MySQL database and test versions of Google and GitHub. They also test the site in desktop and mobile browsers. They run without your private settings. The optional [live tests](docs/LOCAL.md#live-browser-tests) need extra services and write test accounts.
 
 ## Project guide
 
-[Hinglish walkthrough](docs/GUIDE-HINGLISH.md) covers the project folders, scripts, private files, IDE panels, Docker, MySQL Workbench, admin setup, deployment and both dashboards. Use `./scripts/view-local.sh` for a read-only report on the running local database. The output includes names and emails.
-
-| Location | Purpose |
+| I want to… | Start here |
 | --- | --- |
-| [server](server/) | Java 25, Spring Boot 4.2, Spring Security 7.2, Spring Session JDBC, Flyway and MySQL |
-| [frontend](frontend/README.md) | React 19, TypeScript, Vite, Tailwind and shadcn/ui |
-| [frontend/API.md](frontend/API.md) | Session, CSRF, account JSON API and redirect contract |
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Login lifecycle, admin security, persistence and app integration |
-| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | HTTPS, Compose, trusted clients, secret handling, backups and recovery |
+| Send real email or turn on social sign-in | [Gmail](docs/LOCAL.md#send-real-mail-with-gmail) · [Google and GitHub](docs/LOCAL.md#google-and-github) |
+| View accounts or fix a startup issue | [MySQL](docs/LOCAL.md#view-mysql) · [Troubleshooting](docs/LOCAL.md#troubleshooting) |
+| Learn the folders, scripts, database tables and dashboards in Hinglish | [Hinglish walkthrough](docs/GUIDE-HINGLISH.md) |
+| Work on the React pages or try the UI demo | [Frontend guide](frontend/README.md) |
+| Look up a request, response or error | [Browser API](frontend/API.md) |
+| Understand the Java server, security rules and SSO | [Architecture](docs/ARCHITECTURE.md) |
+| Run the site over HTTPS, back it up or restore it | [Deployment guide](docs/DEPLOYMENT.md) |
 
-Use `Ctrl+C` or run `./scripts/dev.sh --stop` from a second terminal to stop the local processes. MySQL and Mailpit remain available until you stop the local Compose project. Keep `.local/` private. Losing the master key prevents recovery of enrolled authenticators.
+The [React frontend](frontend/) uses TypeScript and Vite. The [Java server](server/) uses Spring Boot, Spring Security and MySQL. [Caddy](Caddyfile) serves the site over HTTPS in production. The GitHub repository can stay private when the website is public.

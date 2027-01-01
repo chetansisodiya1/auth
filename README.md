@@ -20,7 +20,7 @@ You can try email sign-in without a domain, a real inbox or any Google or GitHub
 ./scripts/dev.sh
 ```
 
-The first run creates local keys, starts MySQL and Mailpit, installs frontend packages and builds the Java server. Wait for `Sign in at http://localhost:5173`.
+The first run creates local keys, starts MySQL, installs frontend packages and builds the Java server. The launcher starts Mailpit only when both Gmail settings are blank. Wait for `Sign in at http://localhost:5173`.
 
 ### Try your first sign-in
 
@@ -29,7 +29,7 @@ The first run creates local keys, starts MySQL and Mailpit, installs frontend pa
 3. Open [Mailpit](http://127.0.0.1:8025), the local test inbox. Enter the six-digit code on the verification page. If you configured Gmail, check the recipient's real inbox instead.
 4. The [dashboard](http://localhost:5173/dashboard) shows your profile. Open [Security](http://localhost:5173/security) to manage sign-in methods and two-step verification.
 
-Press **Ctrl+C** to stop React and Spring Boot. MySQL and Mailpit stay available. See [start and stop](docs/LOCAL.md#start-and-stop) for the other commands.
+Press **Ctrl+C** to stop React and Spring Boot. Running Docker services stay available. See [start and stop](docs/LOCAL.md#start-and-stop) for the other commands.
 
 > Keep `.local/` private. Back up the keys separately from the database. A Git clone includes the code and database setup scripts. It does not include your users, provider credentials or signing keys.
 

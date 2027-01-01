@@ -32,7 +32,7 @@ Pehli baar setup kar rahe ho to [required software](LOCAL.md#start-and-stop) che
 4. Pehli baar packages download honge aur Java code build hoga. Jab `Sign in at http://localhost:5173` aaye, [Sign in](http://localhost:5173/sign-in) kholo. Terminal chalta rehne do.
 5. Kaam ho jaaye to usi terminal mein **Ctrl+C** dabao. Doosre terminal se band karna ho to `./scripts/dev.sh --stop` chalao.
 
-Launcher Java aur React ko band karta hai. MySQL aur Mailpit chalte rehte hain. Unhe bhi rokna ho to project root mein ye command chalao. Database ka volume bacha rahega.
+Launcher Java aur React ko band karta hai. Jo Docker containers chal rahe hain, woh chalte rehte hain. Unhe bhi rokna ho to project root mein ye command chalao. Database ka volume bacha rahega.
 
 ```sh
 docker compose --env-file .local/dev.env -f compose.local.yaml stop
@@ -61,7 +61,7 @@ Google Account mein **2-Step Verification** on karo. Agar option available hai t
 | `GMAIL_ADDRESS` | Jis Gmail se email bhejni hai |
 | `GMAIL_APP_PASSWORD` | Google ka 16-character App Password. Apna normal Gmail password kabhi mat daalna. |
 
-Values quotes ke andar bharo aur `./scripts/dev.sh` dobara chalao. Ab recipient ka asli inbox check karo. Dono values blank karke restart karoge to Mailpit wapas use hoga.
+Values quotes ke andar bharo aur `./scripts/dev.sh` dobara chalao. Gmail set ho to launcher Mailpit download ya start nahi karega. Agar pehle se is project ka Mailpit chal raha hai to use rok dega. Ab recipient ka asli inbox check karo. Dono values blank karke restart karoge to Mailpit wapas chalega.
 
 **Google se login** aur **Gmail se mail bhejna** alag settings hain. Google aur GitHub sign-in ki keys `.local/providers.env` mein jaati hain. [Provider setup](LOCAL.md#google-and-github) mein dono ke exact callback URL diye hain.
 

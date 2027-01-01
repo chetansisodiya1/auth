@@ -29,11 +29,11 @@ The first run downloads Maven through the included wrapper, installs missing fro
 | React and Vite | [localhost:5173](http://localhost:5173/sign-in) | The sign-in page opens without a **Demo** button. |
 | Spring Boot | [127.0.0.1:8080](http://127.0.0.1:8080/actuator/health) | The health response says `UP`. |
 | MySQL | `127.0.0.1:3307` | The container shows `healthy`. |
-| Mailpit | [127.0.0.1:8025](http://127.0.0.1:8025) | The inbox opens. Mail arrives on SMTP port `1025`. |
+| Mailpit (both Gmail settings blank) | [127.0.0.1:8025](http://127.0.0.1:8025) | The inbox opens. Mail arrives on SMTP port `1025`. |
 
 Always use `http://localhost:5173` in the browser. Switching between `localhost` and `127.0.0.1` changes the cookie host and can interrupt sign-in.
 
-- **Stop the app.** Press **Ctrl+C** in its terminal or run `./scripts/dev.sh --stop` in a second terminal. MySQL and Mailpit keep running.
+- **Stop the app.** Press **Ctrl+C** in its terminal or run `./scripts/dev.sh --stop` in a second terminal. Running Docker services stay available.
 - **Restart the app.** Run `./scripts/dev.sh` again after changing Java code or private settings. Vite picks up most React changes as you edit.
 - **Update packages.** If the frontend lockfile changed, stop the app and run `(cd frontend && npm ci)`.
 
@@ -65,7 +65,9 @@ GMAIL_ADDRESS=''
 GMAIL_APP_PASSWORD=''
 ```
 
-Put the address and the 16-character app password inside the quotes. Use the app password, never your normal Google password. Restart the launcher. It should print `Mail delivery set to Gmail with mandatory STARTTLS.` The server now uses `smtp.gmail.com` on port `587`. Check the recipient's inbox, even if Mailpit is still running.
+Put the address and the 16-character app password inside the quotes. Use the app password, never your normal Google password. Restart the launcher. It should print `Mail delivery set to Gmail with mandatory STARTTLS.` The server now uses `smtp.gmail.com` on port `587`. Check the recipient's inbox.
+
+With Gmail configured, the launcher skips the Mailpit download and stops this project's test inbox if it is still running. If either Gmail setting is missing or malformed, startup stops with a configuration error.
 
 To return to Mailpit, clear both values and restart. Google sign-in has its own settings below.
 
@@ -198,7 +200,7 @@ Set `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` in `.local/dev.env` to mat
 ./scripts/dev.sh --external-db
 ```
 
-Docker starts Mailpit only. Spring Boot applies migrations to the database you selected. For this mode, the admin script also needs the `mysql` command on your computer.
+With an external database, the launcher starts only Mailpit when both Gmail settings are blank. With Gmail configured, it starts no containers. Spring Boot applies migrations to the database you selected. For this mode, the admin script also needs the `mysql` command on your computer.
 
 ## Run components separately
 

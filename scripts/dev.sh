@@ -10,7 +10,7 @@ if [[ "${1:-}" == "--stop" ]]; then
   if running; then
     # Only the launcher that created this file can stop its own child processes.
     touch .local/dev.stop
-    echo "Requested local shutdown. MySQL and Mailpit will stay available."
+    echo "Requested local shutdown. Running Docker services will stay available."
   else
     echo "The local launcher is not running."
   fi
@@ -38,10 +38,28 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 rm -f .local/dev.stop
 echo "$$" > .local/dev.pid
-if [[ "${1:-}" == "--external-db" ]]; then
-  docker compose --env-file .local/dev.env -f compose.local.yaml up -d --wait mailpit
-else
-  docker compose --env-file .local/dev.env -f compose.local.yaml up -d --wait
+compose=(docker compose --env-file .local/dev.env -f compose.local.yaml)
+services=()
+if [[ "${1:-}" != "--external-db" ]]; then
+  services+=(mysql)
+fi
+
+# Read the mail settings once. Only the Java process needs the SMTP credentials.
+source .local/mail.env
+gmail_address=${GMAIL_ADDRESS:-}
+gmail_password=${GMAIL_APP_PASSWORD:-}
+unset GMAIL_ADDRESS GMAIL_APP_PASSWORD
+if [[ -z "$gmail_address" && -z "$gmail_password" ]]; then
+  services+=(mailpit)
+elif [[ ! "$gmail_address" =~ ^[^[:space:]@]+@[^[:space:]@]+$ || ! "${gmail_password// /}" =~ ^[A-Za-z0-9]{16}$ ]]; then
+  echo "Check GMAIL_ADDRESS and the 16-character Google App Password in .local/mail.env." >&2
+  exit 1
+elif [[ -n "$("${compose[@]}" ps --status running -q mailpit 2>/dev/null)" ]]; then
+  # A previous run with the test inbox can leave it running after Ctrl+C.
+  "${compose[@]}" stop mailpit
+fi
+if (( ${#services[@]} )); then
+  "${compose[@]}" up -d --wait "${services[@]}"
 fi
 [[ -x frontend/node_modules/.bin/vite ]] || (cd frontend && npm ci)
 (cd server && ./mvnw -B -ntp -DskipTests package)
@@ -52,17 +70,12 @@ mv .local/dev-server.jar.new .local/dev-server.jar
   set -a
   source .local/dev.env
   if [[ -f .local/providers.env ]]; then source .local/providers.env; fi
-  source .local/mail.env
-  if [[ -n "${GMAIL_ADDRESS:-}" || -n "${GMAIL_APP_PASSWORD:-}" ]]; then
-    if [[ ! "$GMAIL_ADDRESS" =~ ^[^[:space:]@]+@[^[:space:]@]+$ || ! "${GMAIL_APP_PASSWORD// /}" =~ ^[A-Za-z0-9]{16}$ ]]; then
-      echo "Check GMAIL_ADDRESS and the 16-character Google App Password in .local/mail.env." >&2
-      exit 1
-    fi
+  if [[ -n "$gmail_address" ]]; then
     SMTP_HOST=smtp.gmail.com
     SMTP_PORT=587
-    SMTP_USERNAME="$GMAIL_ADDRESS"
-    SMTP_PASSWORD="${GMAIL_APP_PASSWORD// /}"
-    MAIL_FROM="$GMAIL_ADDRESS"
+    SMTP_USERNAME="$gmail_address"
+    SMTP_PASSWORD="${gmail_password// /}"
+    MAIL_FROM="$gmail_address"
     SMTP_SECURE=true
     echo "Mail delivery set to Gmail with mandatory STARTTLS."
   else
